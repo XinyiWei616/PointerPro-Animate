@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
     }
 
     char msg[256];
-    snprintf(msg, sizeof(msg), "Login %s\n", client.username);
+    snprintf(msg, sizeof(msg), "%s\n", client.username);
     
     client.fd_c2s = write(client.fd_c2s, msg, strlen(msg)); // Send login message to server
     if (client.fd_c2s == -1) {
