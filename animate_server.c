@@ -1,5 +1,6 @@
 
 #include "animate/animate.h"
+#include "users.txt"
 #include <stdio.h>
 #include <stdlib.h>
 #include <signal.h>
@@ -10,6 +11,7 @@
 #include <fcntl.h>
 #include <sys/epoll.h>
 #include <errno.h>
+#include <time.h>
 
 #define MAX_EVENTS 10
 #define MAX_CLIENTS 100
@@ -18,7 +20,18 @@ typedef struct client_conn {
     pid_t pid;
     int fd_c2s; 
     int fd_s2c;
+    
+    char FIFO_C2S[PATH_MAX];
+    char FIFO_S2C[PATH_MAX];
+
+    time_t disconnect_time; // Time when the client disconnected
+    int disconnected; // Flag to indicate if the client is disconnected
 }client_conn;
+
+typedef struct user_info {
+    char username[100];
+    int balance;
+} user_info;
 
 static volatile sig_atomic_t pending_client = 0;
 static int epfd; // epoll file descriptor
@@ -95,6 +108,8 @@ static client_conn create_client_fifo(pid_t client_pid){
     client.pid = client_pid;
     client.fd_c2s = fd_c2s;
     client.fd_s2c = fd_s2c;
+    strcpy(client.FIFO_C2S, FIFO_C2S);
+    strcpy(client.FIFO_S2C, FIFO_S2C);
     return client;
 }
 
@@ -130,6 +145,43 @@ static client_conn* find_client_by_fd(int fd) {
     return NULL;
 }
 
+static int check_user(char *username) 
+{   
+    FILE *file = fopen("users.txt", "r");
+    if (file == NULL) {
+        perror("fopen");
+        return 0;
+    }
+    char line[256];
+    int found = 0;
+    user_info users;
+    memset(&users, 0, sizeof(users)); // Initialize the user_info structure
+
+    while (fgets(line, sizeof(line), file)) {
+        line[strcspn(line, "\n")] = '\0'; // Remove trailing newline
+        if (sscanf(line, "%s %d", users.username, &users.balance) != 2) {
+            fprintf(stderr, "Invalid line in users.txt: %s\n", line);
+            continue;
+        }else{
+        if (strcmp(users.username, username) == 0 && users.balance >0) {
+ 
+            found = users.balance; // User found with a positive balance
+            break;
+        }
+        else if (strcmp(users.username, username) == 0 && users.balance <= 0) {
+            found = -1; // User found but balance is zero or negative
+            break;
+        }
+        else if (strcmp(users.username, username)!= 0){
+            found = 0; // User not found
+        }
+        }
+    }
+
+    fclose(file);
+    return found;
+}
+
 int main(int argc, char** argv, char** envp) {
     if (argc != 2){
         perror("No number of threads provided");
@@ -147,6 +199,7 @@ int main(int argc, char** argv, char** envp) {
     fflush(stdout);
 
     struct epoll_event events[MAX_EVENTS]; // Buffer for epoll events  
+    
     while(1){ 
         // Check if there's a pending client connection request
         if (pending_client != 0) {
@@ -190,13 +243,75 @@ int main(int argc, char** argv, char** envp) {
                 buffer[bytes_read] = '\0'; // Null-terminate the buffer
                 printf("Received from client (fd %d): %s\n", fd, buffer);
                 fflush(stdout);
-            }
-            remove_client_from_epoll(client);
-            printf("Closed connection with client PID %d\n", client->pid);
-            fflush(stdout);
+
+                // authentication part
+                char cmd[32];
+                char username[100]; 
+                sscanf(buffer, "%31s %99s",cmd, username);
+                if (strcmp(cmd, "Login") == 0){
+                    int balance = check_user(username);
+                    if (balance > 0) {
+                        char balance_str[64];
+                        snprintf(balance_str, sizeof(balance_str), "%d", balance);
+                        write(client->fd_s2c, balance_str, strlen(balance_str)); // Send balance to client
+                    }
+                    else if(balance == -1){
+                        write(client->fd_s2c, "Reject BALANCE\n", 15); // Send rejection message to client"));
+                        client->disconnected = 1; // Mark the client as disconnected
+                        client->disconnect_time = time(NULL) + 1; // Record the time of disconnection
+                    }
+                    else if(balance == 0){
+                        write(client->fd_s2c, "Reject UNAUTHORISED\n", 20); // Send rejection message to client
+                        client->disconnected = 1; // Mark the client as disconnected
+                        client->disconnect_time = time(NULL) + 1; 
+                    }
+                    else{
+                        return 0;
+                    }
+                }
+                    }
+                else if (bytes_read == 0) {
+                    printf("Client with PID %d disconnected\n", client->pid);
+                    remove_client_from_epoll(client);
+                    // Remove the client from the clients array
+                    for (int j = 0; j < client_count; j++) {
+                        if (clients[j].pid == client->pid) {
+                            clients[j] = clients[client_count - 1]; // Replace with the last client
+                            client_count--;
+                            break;
+                        }
+                    }
+                } else {
+                    perror("read");
+                }
         }
-        
+       
+        // Check for clients that have been marked as disconnected and remove them after 1 second
+        time_t current_time = time(NULL);
+        for (int i = 0; i < client_count; i++) {
+            if (clients[i].disconnected && current_time >= clients[i].disconnect_time) {
+                printf("Removing disconnected client with PID %d\n", clients[i].pid);
+                remove_client_from_epoll(&clients[i]);
+                // Remove the client from the clients array
+                for (int j = 0; j < client_count; j++) {
+                    if (clients[j].pid == clients[i].pid) {
+                        clients[j] = clients[client_count - 1]; // Replace with the last client
+                        client_count--;
+                        break;  
+                    }
+                }
+                // Unlink the FIFOs for the disconnected client
+                unlink(clients[i].FIFO_C2S);
+                unlink(clients[i].FIFO_S2C);
+
+                printf("Unlinked FIFOs for client with PID %d\n", clients[i].pid);
+                fflush(stdout);
+}
+        }
+
+       
     }
-    return 0;
+    return 0; 
 }
 
+    
