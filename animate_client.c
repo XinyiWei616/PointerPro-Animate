@@ -162,11 +162,14 @@ int main(int argc, char** argv) {
             fflush(stdout);
             continue;
         }
-        write(client.fd_c2s, input, strlen(input)); // Send user input to server
-            close(client.fd_c2s);
-            close(client.fd_s2c);
-            exit(EXIT_FAILURE);
+        ssize_t n = write(client.fd_c2s, input, strlen(input)); // Send user input to server
+        if (n == -1) {
+            perror("write");
+            break;
+        }
     }
-
-    return 0;
+        close(client.fd_c2s);
+        close(client.fd_s2c);
+        
+        return 0;
 }
