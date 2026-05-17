@@ -149,7 +149,7 @@ static int check_user(char *username)
     FILE *file = fopen("users.txt", "r");
     if (file == NULL) {
         perror("fopen");
-        return USER_NOT_FOUND;
+        return 0;
     }
     char line[256];
     int found = 0;
