@@ -25,7 +25,7 @@ static int epfd; // epoll file descriptor
 
 static struct client_conn clients[MAX_CLIENTS]; // Array to store client connections
 static int client_count = 0; // Counter for the number of connected clients
-
+struct epoll_event ev; // Event structure for epoll
 
 static void sigusr1_handler(int sig, siginfo_t *info, void *ucontext) {
     (void)sig;
