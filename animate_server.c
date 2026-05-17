@@ -14,16 +14,16 @@
 #define MAX_EVENTS 10
 #define MAX_CLIENTS 100
 
-struct client_conn {
+typedef struct client_conn {
     pid_t pid;
     int fd_c2s; 
     int fd_s2c;
-};
+}client_conn;
 
 static volatile sig_atomic_t pending_client = 0;
 static int epfd; // epoll file descriptor
 
-static struct client_conn clients[MAX_CLIENTS]; // Array to store client connections
+static client_conn clients[MAX_CLIENTS]; // Array to store client connections
 static int client_count = 0; // Counter for the number of connected clients
 struct epoll_event ev; // Event structure for epoll
 
@@ -46,9 +46,7 @@ static void setup_signal_handler(){
     }   
 }
 
-static struct client_conn create_client_fifo(pid_t client_pid){
-    struct client_conn conn;
-
+static client_conn create_client_fifo(pid_t client_pid){
     char FIFO_C2S[PATH_MAX];
     char FIFO_S2C[PATH_MAX];
     snprintf(FIFO_C2S, sizeof(FIFO_C2S), "/tmp/animate_c2s_%d", client_pid);
@@ -93,14 +91,14 @@ static struct client_conn create_client_fifo(pid_t client_pid){
     }
 
     // Return the file descriptor for the client-to-server FIFO to be monitored by epoll
-    struct client_conn client;
+    client_conn client;
     client.pid = client_pid;
     client.fd_c2s = fd_c2s;
     client.fd_s2c = fd_s2c;
     return client;
 }
 
-static void add_client_to_epoll(struct client_conn *client) {
+static void add_client_to_epoll(client_conn *client) {
     ev.events = EPOLLIN; // Monitor for input events
     ev.data.fd = client->fd_c2s; // Store the client's FIFO file descriptor in the event data
     if (epoll_ctl(epfd, EPOLL_CTL_ADD, client->fd_c2s, &ev) == -1) {
@@ -111,7 +109,7 @@ static void add_client_to_epoll(struct client_conn *client) {
     }
 }
 
-static void remove_client_from_epoll(struct client_conn *client) {
+static void remove_client_from_epoll(client_conn *client) {
     if (epoll_ctl(epfd, EPOLL_CTL_DEL, client->fd_c2s, NULL) == -1) {
         perror("epoll_ctl DEL");
     }
@@ -148,7 +146,7 @@ int main(int argc, char** argv, char** envp) {
     printf("Server PID: %d\n", getpid());
     fflush(stdout);
 
-    epoll_event events[MAX_EVENTS]; // Buffer for epoll events  
+    struct epoll_event events[MAX_EVENTS]; // Buffer for epoll events  
     while(1){ 
         // Check if there's a pending client connection request
         if (pending_client != 0) {
@@ -158,7 +156,7 @@ int main(int argc, char** argv, char** envp) {
                 fprintf(stderr,
                     "too many clients\n");}
             else{
-                struct client_conn client = create_client_fifo(pending_client);
+                client_conn client = create_client_fifo(pending_client);
                 clients[client_count++] = client; // Store the client connection in the array
                 add_client_to_epoll(&client);
                 printf("Added client with PID %d (fd %d)\n", client.pid, client.fd_c2s);
@@ -181,7 +179,7 @@ int main(int argc, char** argv, char** envp) {
         for (int i = 0; i < nfds; i++) {
 
             int fd = events[i].data.fd; // Get the file descriptor for the client FIFO
-            conn *client = find_client_by_fd(fd);
+            client_conn *client = find_client_by_fd(fd);
             if (client == NULL) {
                 fprintf(stderr, "Client not found for fd %d\n", fd);
                 continue;
