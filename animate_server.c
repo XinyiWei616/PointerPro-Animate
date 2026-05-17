@@ -1,6 +1,5 @@
 
 #include "animate/animate.h"
-#include "users.txt"
 #include <stdio.h>
 #include <stdlib.h>
 #include <signal.h>
@@ -150,7 +149,7 @@ static int check_user(char *username)
     FILE *file = fopen("users.txt", "r");
     if (file == NULL) {
         perror("fopen");
-        return 0;
+        return USER_NOT_FOUND;
     }
     char line[256];
     int found = 0;
