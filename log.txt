@@ -1,0 +1,10 @@
+Note that source code for the animate library is not required to be provided.
+server:
+signal - server listen for client to send signal1
+       - establish a service connection 
+
+client: send sig1->block->receive sig2 (quick)
+
+server.c: //struct canvas* canvas = animate_create_canvas(100,100,0);
+    //animate_destroy_canvas(canvas);
+
