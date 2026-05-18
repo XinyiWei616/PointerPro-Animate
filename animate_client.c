@@ -85,8 +85,10 @@ int main(int argc, char** argv) {
     }  
     
     open_fifos(&client);
+
+    // Enter Username
+    char login_msg[256];
     
-    // Enter username
     if (fgets(client.username, sizeof(client.username), stdin) == NULL) {
         perror("fgets");
         close(client.fd_c2s);
@@ -98,12 +100,25 @@ int main(int argc, char** argv) {
     if (len > 0 && client.username[len - 1] == '\n') {
         client.username[len - 1] = '\0';
     }
-
-    char msg[256];
-    snprintf(msg, sizeof(msg), "%s\n", client.username);
+    char cmd[32];
+    if (sscanf(login_msg, "%31s %99s", cmd, client.username) != 2) {
+        fprintf(stderr, "Invalid input format. Expected: Login <username>\n");
+        close(client.fd_c2s);
+        close(client.fd_s2c);
+        exit(EXIT_FAILURE);
+    }
     
-    client.fd_c2s = write(client.fd_c2s, msg, strlen(msg)); // Send login message to server
-    if (client.fd_c2s == -1) {
+    if (strcmp(cmd, "Login") != 0) {
+        printf("Not logged in\n");
+        fflush(stdout);
+
+        close(client.fd_c2s);
+        close(client.fd_s2c);
+        exit(EXIT_FAILURE);
+    }
+    
+    ssize_t bytes_write = write(client.fd_c2s, login_msg, strlen(login_msg)); // Send login message to server
+    if (bytes_write == -1) {
         perror("write username");   
         close(client.fd_c2s);
         close(client.fd_s2c);
@@ -128,7 +143,7 @@ int main(int argc, char** argv) {
         close(client.fd_c2s);
         close(client.fd_s2c);
         return (EXIT_FAILURE);
-    } else if(strncmp(buffer,"Reject UNAUTHORISED",21) == 0){
+    } else if(strncmp(buffer,"Reject UNAUTHORISED",20) == 0){
         printf("Reject UNAUTHORISED\n");
         fflush(stdout);
         close(client.fd_c2s);
