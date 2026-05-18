@@ -262,19 +262,17 @@ int main(int argc, char** argv, char** envp) {
                         client->disconnected = 1; // Mark the client as disconnected
                         client->disconnect_time = time(NULL) + 1; // Record the time of disconnection
                     }
-                    else if(balance == 0){
+                    else {
                         write(client->fd_s2c, "Reject UNAUTHORISED\n", 20); // Send rejection message to client
                         client->disconnected = 1; // Mark the client as disconnected
                         client->disconnect_time = time(NULL) + 1; 
                     }
-                    else{
-                        return 0;
-                    }
+                    
                 }
                     }
                 else if (bytes_read == 0) {
                     printf("Client with PID %d disconnected\n", client->pid);
-                    remove_client_from_epoll(client);
+                    remove_client_from_epolls(client);
                     // Remove the client from the clients array
                     for (int j = 0; j < client_count; j++) {
                         if (clients[j].pid == client->pid) {

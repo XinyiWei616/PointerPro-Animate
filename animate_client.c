@@ -72,8 +72,6 @@ int main(int argc, char** argv) {
 
     client.pid = getpid();
 
-    printf("Client PID: %d\n", getpid());
-    fflush(stdout);
 
     // client -> server
     if (kill(server_pid, SIGUSR1) == -1) {
@@ -88,8 +86,7 @@ int main(int argc, char** argv) {
     
     open_fifos(&client);
     
-    printf("Enter username: ");
-    fflush(stdout);
+    // Enter username
     if (fgets(client.username, sizeof(client.username), stdin) == NULL) {
         perror("fgets");
         close(client.fd_c2s);
@@ -157,7 +154,7 @@ int main(int argc, char** argv) {
             break;
         }
         
-        if (!client.authorized) {
+        if (!client.authorized && strncmp(input,"Login ", 6) != 0) {
             printf("Not logged in\n");
             fflush(stdout);
             continue;
