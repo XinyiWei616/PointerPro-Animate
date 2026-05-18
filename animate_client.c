@@ -88,19 +88,22 @@ int main(int argc, char** argv) {
 
     // Enter Username
     char login_msg[256];
-    
-    if (fgets(client.username, sizeof(client.username), stdin) == NULL) {
+    memset(login_msg, 0, sizeof(login_msg));
+
+    if (fgets(login_msg, sizeof(login_msg), stdin) == NULL) {
         perror("fgets");
         close(client.fd_c2s);
         close(client.fd_s2c);
         exit(EXIT_FAILURE);
     }
     // Remove newline character from the end of the username if present
-    size_t len = strlen(client.username);
-    if (len > 0 && client.username[len - 1] == '\n') {
-        client.username[len - 1] = '\0';
+    size_t len = strlen(login_msg);
+    if (len > 0 && login_msg[len - 1] == '\n') {
+        login_msg[len - 1] = '\0';
     }
     char cmd[32];
+    memset(cmd, 0, sizeof(cmd));
+
     if (sscanf(login_msg, "%31s %99s", cmd, client.username) != 2) {
         fprintf(stderr, "Invalid input format. Expected: Login <username>\n");
         close(client.fd_c2s);
