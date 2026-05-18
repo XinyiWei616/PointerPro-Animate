@@ -119,7 +119,7 @@ int main(int argc, char** argv) {
         close(client.fd_s2c);
         exit(EXIT_FAILURE);
     }
-    
+    strcat(login_msg, "\n"); // Add newline character to the end of the login message
     ssize_t bytes_write = write(client.fd_c2s, login_msg, strlen(login_msg)); // Send login message to server
     if (bytes_write == -1) {
         perror("write username");   
