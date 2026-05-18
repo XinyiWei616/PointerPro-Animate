@@ -272,7 +272,7 @@ int main(int argc, char** argv, char** envp) {
                     }
                 else if (bytes_read == 0) {
                     printf("Client with PID %d disconnected\n", client->pid);
-                    remove_client_from_epolls(client);
+                    remove_client_from_epoll(client);
                     // Remove the client from the clients array
                     for (int j = 0; j < client_count; j++) {
                         if (clients[j].pid == client->pid) {
