@@ -61,8 +61,8 @@ static void setup_signal_handler(){
 static client_conn create_client_fifo(pid_t client_pid){
     char FIFO_C2S[PATH_MAX];
     char FIFO_S2C[PATH_MAX];
-    snprintf(FIFO_C2S, sizeof(FIFO_C2S), "/tmp/animate_c2s_%d", client_pid);
-    snprintf(FIFO_S2C, sizeof(FIFO_S2C), "/tmp/animate_s2c_%d", client_pid);
+    snprintf(FIFO_C2S, sizeof(FIFO_C2S), "./FIFO_C2S_%d", client_pid);
+    snprintf(FIFO_S2C, sizeof(FIFO_S2C), "./FIFO_S2C_%d", client_pid);
     
     unlink(FIFO_C2S); // Remove existing FIFO if it exists
     unlink(FIFO_S2C); // Remove existing FIFO if it exists
@@ -86,14 +86,14 @@ static client_conn create_client_fifo(pid_t client_pid){
     
     
 
-    int fd_c2s = open(FIFO_C2S, O_RDWR | O_NONBLOCK);
+    int fd_c2s = open(FIFO_C2S, O_RDWR);  //read only
     if (fd_c2s == -1) {
         perror("open C2S");
         unlink(FIFO_C2S);
         unlink(FIFO_S2C);
         exit(EXIT_FAILURE); 
     }
-    int fd_s2c = open(FIFO_S2C, O_WRONLY | O_NONBLOCK);
+    int fd_s2c = open(FIFO_S2C, O_RDWR);  //write only
     if (fd_s2c == -1) {
         perror("open S2C");
         close(fd_c2s); // Clean up the first FIFO if the second one fails
@@ -249,9 +249,12 @@ int main(int argc, char** argv, char** envp) {
                 sscanf(buffer, "%31s %99s",cmd, username);
                 if (strcmp(cmd, "Login") == 0){
                     int balance = check_user(username);
+
+                    
                     if (balance > 0) {
                         char balance_str[64];
-                        snprintf(balance_str, sizeof(balance_str), "%d", balance);
+                        snprintf(balance_str, sizeof(balance_str), "%d\n", balance);
+                        
                         write(client->fd_s2c, balance_str, strlen(balance_str)); // Send balance to client
                     }
                     else if(balance == -1){

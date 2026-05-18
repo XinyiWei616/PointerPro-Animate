@@ -44,12 +44,12 @@ static void open_fifos(client_conn *client) {
     snprintf(FIFO_C2S, sizeof(FIFO_C2S), "./FIFO_C2S_%d", client->pid);
     snprintf(FIFO_S2C, sizeof(FIFO_S2C), "./FIFO_S2C_%d", client->pid);
 
-    client->fd_c2s = open(FIFO_C2S, O_WRONLY);
+    client->fd_c2s = open(FIFO_C2S, O_RDWR);  // write only
     if (client->fd_c2s == -1) {
         perror("open C2S");
         exit(EXIT_FAILURE);
     }
-    client->fd_s2c = open(FIFO_S2C, O_RDONLY | O_NONBLOCK);
+    client->fd_s2c = open(FIFO_S2C, O_RDWR);  // read only
     if (client->fd_s2c == -1) {
         perror("open S2C");
         close(client->fd_c2s); // Clean up the first FIFO if the second one fails
