@@ -222,7 +222,7 @@ static void handle_create_canvas(client_conn *client, char *buffer) {
             return;
         }
 
-        struct canvas *new_canvas = create_canvas(width, height, color);
+        struct canvas *new_canvas = animate_create_canvas(width, height, color);
         if (new_canvas == NULL) {
             write(client->fd_s2c, "-3\n", 3);
             return;
@@ -239,7 +239,7 @@ static void handle_create_canvas(client_conn *client, char *buffer) {
         }
         if (slot == -1) {
             write(client->fd_s2c, "-3\n", 3);
-            continue;
+            return;
             }
         
         canvases[slot].in_use = 1;
@@ -256,7 +256,7 @@ static void handle_login(client_conn *client, char *buffer) {
     char username[100]; 
     if (sscanf(buffer, "Login %99s",username) != 1){
         write(client->fd_s2c, "Reject UNAUTHORISED\n", 20); // Send rejection message to client
-        continue;
+        return;
     }
         int balance = check_user(username);
 
@@ -354,6 +354,7 @@ int main(int argc, char** argv, char** envp) {
                 else if (strcmp(cmd, "create_canvas") == 0) {
                     handle_create_canvas(client, buffer);
                     }
+                }
                     
                 else if (bytes_read == 0) {
                     printf("Client with PID %d disconnected\n", client->pid);
@@ -398,5 +399,6 @@ int main(int argc, char** argv, char** envp) {
     }
     return 0; 
 }
+
 
     
