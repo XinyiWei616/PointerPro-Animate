@@ -14,6 +14,33 @@
 
 #define MAX_EVENTS 10
 #define MAX_CLIENTS 100
+#define MAX_CANVASES 1024
+#define MAX_SPRITES 4096
+#define MAX_PLACEMENTS 8192
+// sprite handler
+typedef struct {
+    uint64_t id;
+    struct sprite *sprite;
+    pid_t owner;
+    int in_use;
+} sprite_entry;
+
+// canvas handler
+typedef struct {
+    uint64_t id;
+    struct canvas *canvas;
+    pid_t owner;
+    int in_use;
+
+} canvas_entry;
+
+// placement handler
+typedef struct {
+    uint64_t id;
+    struct sprite_placement *placement;
+    pid_t owner;
+    int in_use;
+} placement_entry;
 
 typedef struct client_conn {
     pid_t pid;
@@ -31,6 +58,11 @@ typedef struct user_info {
     char username[100];
     int balance;
 } user_info;
+
+static uint64_t next_id = 1; // Global variable to generate unique IDs for sprites, canvases, and placements
+static canvas_entry canvases[MAX_CANVASES];
+static sprite_entry sprites[MAX_SPRITES];
+static placement_entry placements[MAX_PLACEMENTS];
 
 static volatile sig_atomic_t pending_client = 0;
 static int epfd; // epoll file descriptor
@@ -181,6 +213,74 @@ static int check_user(char *username)
     return found;
 }
 
+static void handle_create_canvas(client_conn *client, char *buffer) {
+        size_t width, height;
+        unsigned color;
+
+        if (sscanf(buffer, "create_canvas %zu %zu %u", &width, &height, &color) != 3) {
+            write(client->fd_s2c, "-1\n", 3);
+            return;
+        }
+
+        struct canvas *new_canvas = create_canvas(width, height, color);
+        if (new_canvas == NULL) {
+            write(client->fd_s2c, "-3\n", 3);
+            return;
+        }
+
+        uint64_t handle = next_id++;
+
+        int slot = -1;
+        for (int i = 0; i < MAX_CANVASES; i++) {
+            if (!canvases[i].in_use) {
+                slot = i;
+                break;
+            }
+        }
+        if (slot == -1) {
+            write(client->fd_s2c, "-3\n", 3);
+            continue;
+            }
+        
+        canvases[slot].in_use = 1;
+        canvases[slot].id = handle;
+        canvases[slot].canvas = new_canvas;
+        canvases[slot].owner = client->pid;
+
+        char response[64];
+        snprintf(response, sizeof(response), "%lu\n", handle);
+        write(client->fd_s2c, response, strlen(response)); // Send the canvas handle back to the client
+}
+
+static void handle_login(client_conn *client, char *buffer) {
+    char username[100]; 
+    if (sscanf(buffer, "Login %99s",username) != 1){
+        write(client->fd_s2c, "Reject UNAUTHORISED\n", 20); // Send rejection message to client
+        continue;
+    }
+        int balance = check_user(username);
+
+        if (balance > 0) {
+            char balance_str[64];
+            snprintf(balance_str, sizeof(balance_str), "%d\n", balance);
+            
+            write(client->fd_s2c, balance_str, strlen(balance_str)); // Send balance to client
+        }
+        else if(balance == -1){
+            write(client->fd_s2c, "Reject BALANCE\n", 15); // Send rejection message to client"));
+            client->disconnected = 1; // Mark the client as disconnected
+            client->disconnect_time = time(NULL) + 1; // Record the time of disconnection
+        }
+        else {
+            write(client->fd_s2c, "Reject UNAUTHORISED\n", 20); // Send rejection message to client
+            client->disconnected = 1; // Mark the client as disconnected
+            client->disconnect_time = time(NULL) + 1; 
+        }
+    }
+                    
+                
+    
+
 int main(int argc, char** argv, char** envp) {
     if (argc != 2){
         perror("No number of threads provided");
@@ -242,34 +342,19 @@ int main(int argc, char** argv, char** envp) {
                 buffer[bytes_read] = '\0'; // Null-terminate the buffer
                 printf("Received from client (fd %d): %s\n", fd, buffer);
                 fflush(stdout);
-
-                // authentication part
+                
                 char cmd[32];
-                char username[100]; 
-                sscanf(buffer, "%31s %99s",cmd, username);
-                if (strcmp(cmd, "Login") == 0){
-                    int balance = check_user(username);
-
-                    
-                    if (balance > 0) {
-                        char balance_str[64];
-                        snprintf(balance_str, sizeof(balance_str), "%d\n", balance);
-                        
-                        write(client->fd_s2c, balance_str, strlen(balance_str)); // Send balance to client
-                    }
-                    else if(balance == -1){
-                        write(client->fd_s2c, "Reject BALANCE\n", 15); // Send rejection message to client"));
-                        client->disconnected = 1; // Mark the client as disconnected
-                        client->disconnect_time = time(NULL) + 1; // Record the time of disconnection
-                    }
-                    else {
-                        write(client->fd_s2c, "Reject UNAUTHORISED\n", 20); // Send rejection message to client
-                        client->disconnected = 1; // Mark the client as disconnected
-                        client->disconnect_time = time(NULL) + 1; 
-                    }
-                    
+                sscanf(buffer, "%31s", cmd);
+                
+                // authentication part
+                if(strcmp(cmd, "Login") == 0) {
+                    handle_login(client, buffer);
                 }
+                
+                else if (strcmp(cmd, "create_canvas") == 0) {
+                    handle_create_canvas(client, buffer);
                     }
+                    
                 else if (bytes_read == 0) {
                     printf("Client with PID %d disconnected\n", client->pid);
                     remove_client_from_epoll(client);
