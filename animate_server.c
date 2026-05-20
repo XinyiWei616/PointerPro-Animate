@@ -282,6 +282,7 @@ static void handle_login(client_conn *client, char *buffer) {
     
 
 int main(int argc, char** argv, char** envp) {
+    signal(SIGPIPE, SIG_IGN);
     if (argc != 2){
         perror("No number of threads provided");
         return EXIT_FAILURE;
@@ -310,7 +311,7 @@ int main(int argc, char** argv, char** envp) {
             else{
                 client_conn client = create_client_fifo(pending_client);
                 clients[client_count++] = client; // Store the client connection in the array
-                add_client_to_epoll(&client);
+                add_client_to_epoll(&clients[client_count - 1]); // Add the client's FIFO to epoll monitoring
                 printf("Added client with PID %d (fd %d)\n", client.pid, client.fd_c2s);
                 fflush(stdout);
             }
@@ -338,6 +339,12 @@ int main(int argc, char** argv, char** envp) {
             }
             char buffer[256];
             ssize_t bytes_read = read(fd, buffer, sizeof(buffer) - 1);
+
+            char fifo_c2s[PATH_MAX];
+            char fifo_s2c[PATH_MAX];
+            strcpy(fifo_c2s, client->FIFO_C2S);
+            strcpy(fifo_s2c, client->FIFO_S2C);
+
             if (bytes_read > 0) {
                 buffer[bytes_read] = '\0'; // Null-terminate the buffer
                 printf("Received from client (fd %d): %s\n", fd, buffer);
@@ -357,12 +364,13 @@ int main(int argc, char** argv, char** envp) {
                 
                     
                 else if (strcmp(cmd, "Disconnect") == 0) {
+                    
                     printf("Client with PID %d disconnected\n", client->pid);
                     fflush(stdout);
                     remove_client_from_epoll(client);
 
-                    unlink(client->FIFO_C2S);
-                    unlink(client->FIFO_S2C);
+                    unlink(fifo_c2s);
+                    unlink(fifo_s2c);
 
                     // Remove the client from the clients array
                     for (int j = 0; j < client_count; j++) {
@@ -373,7 +381,32 @@ int main(int argc, char** argv, char** envp) {
                         }
                     }
                 }
-             } else {
+             } else if (bytes_read == 0) {
+                // Client has closed the connection
+                printf("Client with PID %d closed the connection\n", client->pid);
+                fflush(stdout);
+
+                char fifo_c2s[PATH_MAX];
+                char fifo_s2c[PATH_MAX];
+                strcpy(fifo_c2s, client->FIFO_C2S); 
+                strcpy(fifo_s2c, client->FIFO_S2C);
+
+                remove_client_from_epoll(client);
+
+                unlink(fifo_c2s);
+                unlink(fifo_s2c);
+
+                // Remove the client from the clients array
+                for (int j = 0; j < client_count; j++) {
+                    if (clients[j].pid == client->pid) {
+                        clients[j] = clients[client_count - 1]; // Replace with the last client
+                        client_count--;
+                        break;
+                    }
+                }
+                continue;
+
+            } else {
                     
                     perror("read");
                     continue;
@@ -397,6 +430,8 @@ int main(int argc, char** argv, char** envp) {
                 // Unlink the FIFOs for the disconnected client
                 unlink(clients[i].FIFO_C2S);
                 unlink(clients[i].FIFO_S2C);
+
+                clients[i].disconnected = 1; // Reset the disconnected flag
 
                 printf("Unlinked FIFOs for client with PID %d\n", clients[i].pid);
                 fflush(stdout);

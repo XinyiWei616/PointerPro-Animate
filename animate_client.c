@@ -59,27 +59,27 @@ static void open_fifos(client_conn *client) {
     }
 }
 
-static void user_balance(client_conn client, char* buffer){
+static void user_balance(client_conn *client, char* buffer){
     if (strncmp(buffer, "Reject BALANCE", strlen("Reject BALANCE")) == 0) {
         
         printf("Reject BALANCE\n");
         fflush(stdout);
-        close(client.fd_c2s);
-        close(client.fd_s2c);
+        close(client->fd_c2s);
+        close(client->fd_s2c);
         exit(EXIT_FAILURE);
     } else if(strncmp(buffer,"Reject UNAUTHORISED",strlen("Reject UNAUTHORISED")) == 0){
         printf("Reject UNAUTHORISED\n");
         fflush(stdout);
-        close(client.fd_c2s);
-        close(client.fd_s2c);
+        close(client->fd_c2s);
+        close(client->fd_s2c);
         exit(EXIT_FAILURE);
     }else {
         int balance = atoi(buffer);
-        client.authorized = 1; // Mark the client as authorized
+        client->authorized = 1; // Mark the client as authorized
         printf(
             "Welcome %s. "
             "Your balance is %d\n",
-            client.username,
+            client->username,
             balance
         );
 
@@ -87,27 +87,25 @@ static void user_balance(client_conn client, char* buffer){
     }
 }
 
-int handle_response(client_conn client, char *buffer) {
-
-    user_balance(client, buffer);
+int handle_response(client_conn *client, char *buffer) {
 
     // error cases
     if (strcmp(buffer, "-1\n") == 0) {
         printf("RPC Failed\n");
         fflush(stdout);
-        return 0;
+        return 1;
     }
 
     if (strcmp(buffer, "-2\n") == 0) {
         printf("Value error\n");
         fflush(stdout);
-        return 0;
+        return 1;
     }
 
     if (strcmp(buffer, "-3\n") == 0) {
         printf("Internal error\n");
         fflush(stdout);
-        return 0;
+        return 1;
     }
 
     // success numeric
@@ -122,7 +120,7 @@ int handle_response(client_conn client, char *buffer) {
     return 1;
 }
 
-static void main_loop(client_conn client) {
+static void main_loop(client_conn *client) {
     char input[256];
     char buffer[256];
 
@@ -131,14 +129,14 @@ static void main_loop(client_conn client) {
         if (fgets(input, sizeof(input), stdin) == NULL)
             break;
 
-        if (write(client.fd_c2s, input, strlen(input)) == -1)
+        if (write(client->fd_c2s, input, strlen(input)) == -1)
             break;
         
-        if (strncmp(input, "Disconnect", 10) == 0) {
+        if (strncmp(input, "Disconnect", strlen("Disconnect")) == 0) {
         break;
     }
 
-        ssize_t n = read(client.fd_s2c, buffer, sizeof(buffer) - 1);
+        ssize_t n = read(client->fd_s2c, buffer, sizeof(buffer) - 1);
         if (n <= 0)
             break;
 
@@ -147,6 +145,7 @@ static void main_loop(client_conn client) {
         if (!handle_response(client, buffer))
             break;
     }
+    return;
 }
 
 
@@ -221,16 +220,25 @@ int main(int argc, char** argv) {
         exit(EXIT_FAILURE);
     }
 
-     // Wait for the server's response to the login attempt
-
-    
-    while (1) {
-        
-
-        main_loop(client);
-
+    char buffer[256];
+    ssize_t n = read(client.fd_s2c, buffer, sizeof(buffer) - 1); // Wait for server's response to login
+    if (n <= 0) {
+        perror("read login response");
         close(client.fd_c2s);
         close(client.fd_s2c);
         exit(EXIT_FAILURE);
-    }
+    }   
+    buffer[n] = '\0';
+    user_balance(&client, buffer);
+     // Wait for the server's response to the login attempt
+
+
+        
+
+    main_loop(&client);
+
+    close(client.fd_c2s);
+    close(client.fd_s2c);
+    exit(EXIT_FAILURE);
+    
 }
