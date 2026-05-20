@@ -2,4 +2,4 @@
 .DS_Store
 log.txt
 users.txt
-animate.h
+animate/animate.h

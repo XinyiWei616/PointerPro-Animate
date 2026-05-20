@@ -255,7 +255,7 @@ static void handle_create_canvas(client_conn *client, char *buffer) {
 static void handle_login(client_conn *client, char *buffer) {
     char username[100]; 
     if (sscanf(buffer, "Login %99s",username) != 1){
-        write(client->fd_s2c, "Reject UNAUTHORISED\n", 20); // Send rejection message to client
+        write(client->fd_s2c, "Reject UNAUTHORISED\n", strlen("Reject UNAUTHORISED\n")); // Send rejection message to client
         return;
     }
         int balance = check_user(username);
@@ -267,12 +267,12 @@ static void handle_login(client_conn *client, char *buffer) {
             write(client->fd_s2c, balance_str, strlen(balance_str)); // Send balance to client
         }
         else if(balance == -1){
-            write(client->fd_s2c, "Reject BALANCE\n", 15); // Send rejection message to client"));
+            write(client->fd_s2c, "Reject BALANCE\n", strlen("Reject BALANCE\n")); // Send rejection message to client"));
             client->disconnected = 1; // Mark the client as disconnected
             client->disconnect_time = time(NULL) + 1; // Record the time of disconnection
         }
         else {
-            write(client->fd_s2c, "Reject UNAUTHORISED\n", 20); // Send rejection message to client
+            write(client->fd_s2c, "Reject UNAUTHORISED\n", strlen("Reject UNAUTHORISED\n")); // Send rejection message to client
             client->disconnected = 1; // Mark the client as disconnected
             client->disconnect_time = time(NULL) + 1; 
         }
@@ -354,11 +354,16 @@ int main(int argc, char** argv, char** envp) {
                 else if (strcmp(cmd, "create_canvas") == 0) {
                     handle_create_canvas(client, buffer);
                     }
-                }
+                
                     
-                else if (bytes_read == 0) {
+                else if (strcmp(cmd, "Disconnect") == 0) {
                     printf("Client with PID %d disconnected\n", client->pid);
+                    fflush(stdout);
                     remove_client_from_epoll(client);
+
+                    unlink(client->FIFO_C2S);
+                    unlink(client->FIFO_S2C);
+
                     // Remove the client from the clients array
                     for (int j = 0; j < client_count; j++) {
                         if (clients[j].pid == client->pid) {
@@ -367,8 +372,11 @@ int main(int argc, char** argv, char** envp) {
                             break;
                         }
                     }
-                } else {
+                }
+             } else {
+                    
                     perror("read");
+                    continue;
                 }
         }
        

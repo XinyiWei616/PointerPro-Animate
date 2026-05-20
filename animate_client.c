@@ -7,6 +7,7 @@
 #include <string.h>
 #include <limits.h>
 #include <fcntl.h>
+
 typedef struct client_conn {
     pid_t pid;
     int fd_c2s; 
@@ -16,6 +17,7 @@ typedef struct client_conn {
 
     char username[100]; // Store the username
 }client_conn;
+
 
 static volatile sig_atomic_t file = 0;
 static void sigusr2_handler(int sig, siginfo_t *info, void *ucontext) {
@@ -57,6 +59,97 @@ static void open_fifos(client_conn *client) {
     }
 }
 
+static void user_balance(client_conn client, char* buffer){
+    if (strncmp(buffer, "Reject BALANCE", strlen("Reject BALANCE")) == 0) {
+        
+        printf("Reject BALANCE\n");
+        fflush(stdout);
+        close(client.fd_c2s);
+        close(client.fd_s2c);
+        exit(EXIT_FAILURE);
+    } else if(strncmp(buffer,"Reject UNAUTHORISED",strlen("Reject UNAUTHORISED")) == 0){
+        printf("Reject UNAUTHORISED\n");
+        fflush(stdout);
+        close(client.fd_c2s);
+        close(client.fd_s2c);
+        exit(EXIT_FAILURE);
+    }else {
+        int balance = atoi(buffer);
+        client.authorized = 1; // Mark the client as authorized
+        printf(
+            "Welcome %s. "
+            "Your balance is %d\n",
+            client.username,
+            balance
+        );
+
+        fflush(stdout);
+    }
+}
+
+int handle_response(client_conn client, char *buffer) {
+
+    user_balance(client, buffer);
+
+    // error cases
+    if (strcmp(buffer, "-1\n") == 0) {
+        printf("RPC Failed\n");
+        fflush(stdout);
+        return 0;
+    }
+
+    if (strcmp(buffer, "-2\n") == 0) {
+        printf("Value error\n");
+        fflush(stdout);
+        return 0;
+    }
+
+    if (strcmp(buffer, "-3\n") == 0) {
+        printf("Internal error\n");
+        fflush(stdout);
+        return 0;
+    }
+
+    // success numeric
+    long long val;
+    if (sscanf(buffer, "%lld", &val) == 1) {
+        printf("Success %lld\n", val);
+    } else {
+        printf("Success\n");
+    }
+
+    fflush(stdout);
+    return 1;
+}
+
+static void main_loop(client_conn client) {
+    char input[256];
+    char buffer[256];
+
+    while (1) {
+
+        if (fgets(input, sizeof(input), stdin) == NULL)
+            break;
+
+        if (write(client.fd_c2s, input, strlen(input)) == -1)
+            break;
+        
+        if (strncmp(input, "Disconnect", 10) == 0) {
+        break;
+    }
+
+        ssize_t n = read(client.fd_s2c, buffer, sizeof(buffer) - 1);
+        if (n <= 0)
+            break;
+
+        buffer[n] = '\0';
+
+        if (!handle_response(client, buffer))
+            break;
+    }
+}
+
+
 int main(int argc, char** argv) {
     if (argc != 2) {
         fprintf(stderr, "Usage: %s <server pid>\n", argv[0]);
@@ -73,7 +166,7 @@ int main(int argc, char** argv) {
     client.pid = getpid();
 
 
-    // client -> server
+    // client -> server handshake: create FIFOs and signal server
     if (kill(server_pid, SIGUSR1) == -1) {
         perror("kill SIGUSR1");
         exit(EXIT_FAILURE);
@@ -128,63 +221,16 @@ int main(int argc, char** argv) {
         exit(EXIT_FAILURE);
     }
 
-    char buffer[256];
-    ssize_t n = read(client.fd_s2c, buffer, sizeof(buffer) - 1); // Read response from server
-    if (n == -1) {
-        perror("read");
-        close(client.fd_c2s);
-        close(client.fd_s2c);
-        exit(EXIT_FAILURE);
-    }
-    buffer[n] = '\0'; // Null-terminate the received data
+     // Wait for the server's response to the login attempt
 
-    // Check if the server response indicates a successful login
-    if (strncmp(buffer, "Reject BALANCE", 14) == 0) {
-        
-        printf("Reject BALANCE\n");
-        fflush(stdout);
-        close(client.fd_c2s);
-        close(client.fd_s2c);
-        return (EXIT_FAILURE);
-    } else if(strncmp(buffer,"Reject UNAUTHORISED",20) == 0){
-        printf("Reject UNAUTHORISED\n");
-        fflush(stdout);
-        close(client.fd_c2s);
-        close(client.fd_s2c);
-        exit(EXIT_FAILURE);
-    }else {
-        int balance = atoi(buffer);
-        client.authorized = 1; // Mark the client as authorized
-        printf(
-            "Welcome %s. "
-            "Your balance is %d\n",
-            client.username,
-            balance
-        );
-
-        fflush(stdout);
-    }
-
+    
     while (1) {
-        char input[256];
-        if(fgets(input, sizeof(input), stdin) == NULL) {
-            perror("fgets");
-            break;
-        }
         
-        if (!client.authorized && strncmp(input,"Login ", 6) != 0) {
-            printf("Not logged in\n");
-            fflush(stdout);
-            continue;
-        }
-        ssize_t n = write(client.fd_c2s, input, strlen(input)); // Send user input to server
-        if (n == -1) {
-            perror("write");
-            break;
-        }
-    }
+
+        main_loop(client);
+
         close(client.fd_c2s);
         close(client.fd_s2c);
-        
-        return 0;
+        exit(EXIT_FAILURE);
+    }
 }
