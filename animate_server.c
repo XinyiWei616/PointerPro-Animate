@@ -1,5 +1,11 @@
 
 #include "animate/animate.h"
+#include"protocol.h"
+#include"queue.h"
+#include"obj_store.h"
+#include"rpc_handlers.h"
+#include "thread_pool.h"
+#include "server.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <signal.h>
@@ -12,57 +18,6 @@
 #include <errno.h>
 #include <time.h>
 
-#define MAX_EVENTS 10
-#define MAX_CLIENTS 100
-#define MAX_CANVASES 1024
-#define MAX_SPRITES 4096
-#define MAX_PLACEMENTS 8192
-// sprite handler
-typedef struct {
-    uint64_t id;
-    struct sprite *sprite;
-    pid_t owner;
-    int in_use;
-} sprite_entry;
-
-// canvas handler
-typedef struct {
-    uint64_t id;
-    struct canvas *canvas;
-    pid_t owner;
-    int in_use;
-
-} canvas_entry;
-
-// placement handler
-typedef struct {
-    uint64_t id;
-    struct sprite_placement *placement;
-    pid_t owner;
-    int in_use;
-} placement_entry;
-
-typedef struct client_conn {
-    pid_t pid;
-    int fd_c2s; 
-    int fd_s2c;
-    
-    char FIFO_C2S[PATH_MAX];
-    char FIFO_S2C[PATH_MAX];
-
-    time_t disconnect_time; // Time when the client disconnected
-    int disconnected; // Flag to indicate if the client is disconnected
-}client_conn;
-
-typedef struct user_info {
-    char username[100];
-    int balance;
-} user_info;
-
-static uint64_t next_id = 1; // Global variable to generate unique IDs for sprites, canvases, and placements
-static canvas_entry canvases[MAX_CANVASES];
-static sprite_entry sprites[MAX_SPRITES];
-static placement_entry placements[MAX_PLACEMENTS];
 
 static volatile sig_atomic_t pending_client = 0;
 static int epfd; // epoll file descriptor
@@ -175,118 +130,25 @@ static client_conn* find_client_by_fd(int fd) {
     }
     return NULL;
 }
-
-static int check_user(char *username) 
-{   
-    FILE *file = fopen("users.txt", "r");
-    if (file == NULL) {
-        perror("fopen");
-        return 0;
-    }
-    char line[256];
-    int found = 0;
-    user_info users;
-    memset(&users, 0, sizeof(users)); // Initialize the user_info structure
-
-    while (fgets(line, sizeof(line), file)) {
-        line[strcspn(line, "\n")] = '\0'; // Remove trailing newline
-        if (sscanf(line, "%s %d", users.username, &users.balance) != 2) {
-            fprintf(stderr, "Invalid line in users.txt: %s\n", line);
-            continue;
-        }else{
-        if (strcmp(users.username, username) == 0 && users.balance >0) {
- 
-            found = users.balance; // User found with a positive balance
-            break;
-        }
-        else if (strcmp(users.username, username) == 0 && users.balance <= 0) {
-            found = -1; // User found but balance is zero or negative
-            break;
-        }
-        else if (strcmp(users.username, username)!= 0){
-            found = 0; // User not found
-        }
-        }
-    }
-
-    fclose(file);
-    return found;
-}
-
-static void handle_create_canvas(client_conn *client, char *buffer) {
-        size_t width, height;
-        unsigned color;
-
-        if (sscanf(buffer, "create_canvas %zu %zu %u", &width, &height, &color) != 3) {
-            write(client->fd_s2c, "-1\n", 3);
-            return;
-        }
-
-        struct canvas *new_canvas = animate_create_canvas(width, height, color);
-        if (new_canvas == NULL) {
-            write(client->fd_s2c, "-3\n", 3);
-            return;
-        }
-
-        uint64_t handle = next_id++;
-
-        int slot = -1;
-        for (int i = 0; i < MAX_CANVASES; i++) {
-            if (!canvases[i].in_use) {
-                slot = i;
-                break;
-            }
-        }
-        if (slot == -1) {
-            write(client->fd_s2c, "-3\n", 3);
-            return;
-            }
-        
-        canvases[slot].in_use = 1;
-        canvases[slot].id = handle;
-        canvases[slot].canvas = new_canvas;
-        canvases[slot].owner = client->pid;
-
-        char response[64];
-        snprintf(response, sizeof(response), "%lu\n", handle);
-        write(client->fd_s2c, response, strlen(response)); // Send the canvas handle back to the client
-}
-
-static void handle_login(client_conn *client, char *buffer) {
-    char username[100]; 
-    if (sscanf(buffer, "Login %99s",username) != 1){
-        write(client->fd_s2c, "Reject UNAUTHORISED\n", strlen("Reject UNAUTHORISED\n")); // Send rejection message to client
-        return;
-    }
-        int balance = check_user(username);
-
-        if (balance > 0) {
-            char balance_str[64];
-            snprintf(balance_str, sizeof(balance_str), "%d\n", balance);
-            
-            write(client->fd_s2c, balance_str, strlen(balance_str)); // Send balance to client
-        }
-        else if(balance == -1){
-            write(client->fd_s2c, "Reject BALANCE\n", strlen("Reject BALANCE\n")); // Send rejection message to client"));
-            client->disconnected = 1; // Mark the client as disconnected
-            client->disconnect_time = time(NULL) + 1; // Record the time of disconnection
-        }
-        else {
-            write(client->fd_s2c, "Reject UNAUTHORISED\n", strlen("Reject UNAUTHORISED\n")); // Send rejection message to client
-            client->disconnected = 1; // Mark the client as disconnected
-            client->disconnect_time = time(NULL) + 1; 
-        }
-    }
                     
                 
-    
-
 int main(int argc, char** argv, char** envp) {
-    signal(SIGPIPE, SIG_IGN);
-    if (argc != 2){
-        perror("No number of threads provided");
+    if (argc != 2) {
+        fprintf(stderr, "Usage: %s <number_of_threads>\n", argv[0]);
         return EXIT_FAILURE;
     }
+    int nthreads = atoi(argv[1]);
+
+    queue task_queue;
+    queue_init(&task_queue);
+
+    if (thread_pool_init(nthreads, &task_queue) == -1) {
+        fprintf(stderr, "thread pool init failed\n");
+        exit(EXIT_FAILURE);
+    }
+    object_store_init();
+    signal(SIGPIPE, SIG_IGN);
+    
     setup_signal_handler();
 
     epfd = epoll_create1(0);
@@ -350,36 +212,22 @@ int main(int argc, char** argv, char** envp) {
                 printf("Received from client (fd %d): %s\n", fd, buffer);
                 fflush(stdout);
                 
-                char cmd[32];
-                sscanf(buffer, "%31s", cmd);
-                
-                // authentication part
-                if(strcmp(cmd, "Login") == 0) {
-                    handle_login(client, buffer);
-                }
-                
-                else if (strcmp(cmd, "create_canvas") == 0) {
-                    handle_create_canvas(client, buffer);
-                    }
-                
-                    
-                else if (strcmp(cmd, "Disconnect") == 0) {
-                    
-                    printf("Client with PID %d disconnected\n", client->pid);
-                    fflush(stdout);
-                    remove_client_from_epoll(client);
+                rpc_type type = parse_client_request(buffer);
 
-                    unlink(fifo_c2s);
-                    unlink(fifo_s2c);
+                if (type == RPC_GENERATE) {
+                task t;
 
-                    // Remove the client from the clients array
-                    for (int j = 0; j < client_count; j++) {
-                        if (clients[j].pid == client->pid) {
-                            clients[j] = clients[client_count - 1]; // Replace with the last client
-                            client_count--;
-                            break;
-                        }
-                    }
+                t.client_fd = client->fd_c2s;
+                strncpy(t.request, buffer, sizeof(t.request) - 1);
+                t.request[sizeof(t.request) - 1] = '\0';
+
+                enqueue(&task_queue, t);
+            } else {
+                handle_rpc(client, buffer);
+            }
+
+                if (client->disconnected) {
+                    continue;
                 }
              } else if (bytes_read == 0) {
                 // Client has closed the connection
@@ -416,32 +264,32 @@ int main(int argc, char** argv, char** envp) {
         // Check for clients that have been marked as disconnected and remove them after 1 second
         time_t current_time = time(NULL);
         for (int i = 0; i < client_count; i++) {
-            if (clients[i].disconnected && current_time >= clients[i].disconnect_time) {
-                printf("Removing disconnected client with PID %d\n", clients[i].pid);
-                remove_client_from_epoll(&clients[i]);
-                // Remove the client from the clients array
-                for (int j = 0; j < client_count; j++) {
-                    if (clients[j].pid == clients[i].pid) {
-                        clients[j] = clients[client_count - 1]; // Replace with the last client
-                        client_count--;
-                        break;  
-                    }
-                }
-                // Unlink the FIFOs for the disconnected client
-                unlink(clients[i].FIFO_C2S);
-                unlink(clients[i].FIFO_S2C);
+        if (clients[i].disconnected &&
+            current_time >= clients[i].disconnect_time) {
 
-                clients[i].disconnected = 1; // Reset the disconnected flag
+            pid_t old_pid = clients[i].pid;
 
-                printf("Unlinked FIFOs for client with PID %d\n", clients[i].pid);
-                fflush(stdout);
-}
+            char fifo_c2s[PATH_MAX];
+            char fifo_s2c[PATH_MAX];
+
+            strcpy(fifo_c2s, clients[i].FIFO_C2S);
+            strcpy(fifo_s2c, clients[i].FIFO_S2C);
+
+            printf("Removing disconnected client with PID %d\n", old_pid);
+            fflush(stdout);
+
+            remove_client_from_epoll(&clients[i]);
+
+            unlink(fifo_c2s);
+            unlink(fifo_s2c);
+
+            clients[i] = clients[client_count - 1];
+            client_count--;
+            i--;
+
+            printf("Unlinked FIFOs for client with PID %d\n", old_pid);
+            fflush(stdout);
         }
-
-       
     }
-    return 0; 
 }
-
-
-    
+}

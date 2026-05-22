@@ -1,4 +1,5 @@
-
+#include"protocol.h"
+#include"common.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <signal.h>
@@ -7,17 +8,6 @@
 #include <string.h>
 #include <limits.h>
 #include <fcntl.h>
-
-typedef struct client_conn {
-    pid_t pid;
-    int fd_c2s; 
-    int fd_s2c;
-
-    int authorized; // Flag to indicate if the client is authorized
-
-    char username[100]; // Store the username
-}client_conn;
-
 
 static volatile sig_atomic_t file = 0;
 static void sigusr2_handler(int sig, siginfo_t *info, void *ucontext) {
@@ -87,7 +77,7 @@ static void user_balance(client_conn *client, char* buffer){
     }
 }
 
-int handle_response(client_conn *client, char *buffer) {
+int handle_response(const char *buffer) {
 
     // error cases
     if (strcmp(buffer, "-1\n") == 0) {
@@ -109,11 +99,16 @@ int handle_response(client_conn *client, char *buffer) {
     }
 
     // success numeric
+    int status;
     long long val;
-    if (sscanf(buffer, "%lld", &val) == 1) {
+    if (sscanf(buffer, "%d %lld", &status, &val) == 2 && status == 0) {
         printf("Success %lld\n", val);
-    } else {
+        
+    } else if(sscanf(buffer, "%d", &status) == 1 && status == 0) {
         printf("Success\n");
+        
+    }else{
+        printf("RPC Failed\n");
     }
 
     fflush(stdout);
@@ -142,7 +137,7 @@ static void main_loop(client_conn *client) {
 
         buffer[n] = '\0';
 
-        if (!handle_response(client, buffer))
+        if (!handle_response(buffer))
             break;
     }
     return;

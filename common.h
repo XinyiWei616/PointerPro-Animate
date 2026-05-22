@@ -1,0 +1,16 @@
+#ifndef COMMON_H
+#define COMMON_H
+
+typedef struct client_conn {
+    pid_t pid;
+    int fd_c2s;
+    int fd_s2c;
+
+    char FIFO_C2S[PATH_MAX];
+    char FIFO_S2C[PATH_MAX];
+
+    time_t disconnect_time;
+    int disconnected;
+    int authorized;
+    char username[100];
+} client_conn;
