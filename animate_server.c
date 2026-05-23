@@ -222,6 +222,9 @@ int main(int argc, char** argv, char** envp) {
                     continue;
                 }
              } else if (bytes_read == 0) {
+                if (client->disconnected) {
+                    continue;
+                }
                 // Client has closed the connection
                 printf("Client with PID %d closed the connection\n", client->pid);
                 fflush(stdout);
