@@ -16,7 +16,7 @@ typedef struct {
     size_t height;
     char shared_users[MAX_SHARED_USERS][100]; // Store usernames of shared users
     int shared_user_count;
-    pid_t barrier_pids[MAX_SHARED_USERS+1]; // include owner + shared users
+    barrier_waiter barrier_waiters[MAX_SHARED_USERS + 1];
     int barrier_count;
 } canvas_entry;
 
@@ -33,6 +33,11 @@ typedef struct {
     pid_t owner;
     int in_use;
 } placement_entry;
+
+typedef struct {
+    pid_t pid;
+    int fd_s2c;
+} barrier_waiter;
 
 static canvas_entry canvases[MAX_CANVASES];
 static sprite_entry sprites[MAX_SPRITES];
@@ -293,7 +298,7 @@ int share_canvas_with_user(uint64_t id,
     return -1;
 }
 
-int barrier_arrive(uint64_t id, pid_t pid) {
+int barrier_arrive(uint64_t id, pid_t pid, int fd_s2c) {
     if (id == 0) {
         return -1;
     }
@@ -304,7 +309,7 @@ int barrier_arrive(uint64_t id, pid_t pid) {
         }
 
         for (int j = 0; j < canvases[i].barrier_count; j++) {
-            if (canvases[i].barrier_pids[j] == pid) {
+            if (canvases[i].barrier_waiters[j].pid == pid) {
                 return 0;
             }
         }
@@ -313,17 +318,18 @@ int barrier_arrive(uint64_t id, pid_t pid) {
             return -1;
         }
 
-        canvases[i].barrier_pids[canvases[i].barrier_count] = pid; 
+        canvases[i].barrier_waiters[canvases[i].barrier_count].pid = pid;
+        canvases[i].barrier_waiters[canvases[i].barrier_count].fd_s2c = fd_s2c;
         canvases[i].barrier_count++;
 
-       
+        return 0;
     }
 
     return -1;
 }
 
-int barrier_ready(uint64_t id, int active_count) {
-    if (id == 0 || active_count <= 0) {
+int barrier_ready(uint64_t id) {
+    if (id == 0) {
         return 0;
     }
 
@@ -332,13 +338,14 @@ int barrier_ready(uint64_t id, int active_count) {
             continue;
         }
 
-        return canvases[i].barrier_count >= active_count;
+        int expected = canvases[i].shared_user_count + 1;
+        return canvases[i].barrier_count >= expected;
     }
 
     return 0;
 }
 
-void barrier_reset(uint64_t id) {
+void barrier_release(uint64_t id) {
     if (id == 0) {
         return;
     }
@@ -348,10 +355,13 @@ void barrier_reset(uint64_t id) {
             continue;
         }
 
-        memset(canvases[i].barrier_pids,
-               0,
-               sizeof(canvases[i].barrier_pids));
+        for (int j = 0; j < canvases[i].barrier_count; j++) {
+            send_success(canvases[i].barrier_waiters[j].fd_s2c);
+        }
 
+        memset(canvases[i].barrier_waiters,
+               0,
+               sizeof(canvases[i].barrier_waiters));
         canvases[i].barrier_count = 0;
         return;
     }

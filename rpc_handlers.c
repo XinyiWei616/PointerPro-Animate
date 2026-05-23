@@ -537,6 +537,15 @@ void handle_generate(client_conn *client, const char *buffer) {
     send_generate_success(client->fd_s2c);
 }
 
+void handle_generate_task(task *t) {
+    client_conn client;
+    client.pid = t->client_pid;
+    client.fd_s2c = t->fd_s2c;
+    strncpy(client.username, t->username, sizeof(client.username) - 1);
+
+    handle_generate(&client, t->request);
+}
+
 void handle_share_canvas(client_conn *client, const char *buffer) {
     unsigned long long id_raw;
     char username[100];
@@ -566,17 +575,14 @@ void handle_barrier(client_conn *client, const char *buffer) {
 
     uint64_t id = (uint64_t)id_raw;
 
-    if (barrier_arrive(id, client->pid) == -1) {
+    if (barrier_arrive(id, client->pid, client->fd_s2c) == -1) {
         send_value_error(client->fd_s2c);
         return;
     }
 
-    /*
-     * Simplified version:
-     * We record that this client reached the barrier,
-     * but we do not block waiting for all shared clients yet.
-     */
-    send_success(client->fd_s2c);
+    if (barrier_ready(id)) {
+        barrier_release(id);
+    }
 }
 
 

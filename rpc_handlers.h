@@ -30,6 +30,7 @@ void handle_placement_bottom(client_conn *client, const char *buffer);
 void handle_set_animation_params(client_conn *client, const char *buffer);
 
 void handle_generate(client_conn *client, const char *buffer);
+void handle_generate_task(task *t);
 void handle_share_canvas(client_conn *client, const char *buffer);
 void handle_barrier(client_conn *client, const char *buffer);
 

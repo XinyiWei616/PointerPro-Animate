@@ -15,11 +15,7 @@ static void *worker_loop(void *arg) {
     while (!shutting_down) {
         task task = dequeue(global_queue);
 
-        if (task.client == NULL) {
-            continue;
-        }
-
-        handle_rpc(task.client, task.request);
+        handle_generate_task(&task);
     }
 
     return NULL;

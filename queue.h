@@ -4,8 +4,10 @@
 #include <pthread.h>
 #include "common.h"
 
-typedef struct task {
-    client_conn *client;
+typedef struct {
+    pid_t client_pid;
+    int fd_s2c;
+    char username[100];
     char request[256];
 } task;
 

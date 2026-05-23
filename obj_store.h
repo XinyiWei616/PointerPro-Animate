@@ -33,8 +33,8 @@ int share_canvas_with_user(uint64_t id, pid_t owner, const char *username);
 
 int canvas_has_access(uint64_t id, pid_t pid, const char *username);
 
-int barrier_arrive(uint64_t id, pid_t pid);
-int barrier_ready(uint64_t id, int active_count);
-void barrier_reset(uint64_t id);
+int barrier_arrive(uint64_t id, pid_t pid, int fd_s2c);
+int barrier_ready(uint64_t id);
+void barrier_release(uint64_t id);
 
 #endif
