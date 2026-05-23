@@ -3,6 +3,7 @@
 
 #include "protocol.h"
 #include "common.h"
+#include "queue.h"
 #include <sys/types.h>
 #include <limits.h>
 #include <time.h>

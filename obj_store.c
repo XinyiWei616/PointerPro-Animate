@@ -1,11 +1,16 @@
 #include "obj_store.h"
-
+#include "protocol.h"
 #include <string.h>
 
 #define MAX_CANVASES 1024
 #define MAX_SPRITES 4096
 #define MAX_PLACEMENTS 8192
 #define MAX_SHARED_USERS 32
+
+typedef struct {
+    pid_t pid;
+    int fd_s2c;
+} barrier_waiter;
 
 typedef struct {
     uint64_t id;
@@ -34,10 +39,6 @@ typedef struct {
     int in_use;
 } placement_entry;
 
-typedef struct {
-    pid_t pid;
-    int fd_s2c;
-} barrier_waiter;
 
 static canvas_entry canvases[MAX_CANVASES];
 static sprite_entry sprites[MAX_SPRITES];
