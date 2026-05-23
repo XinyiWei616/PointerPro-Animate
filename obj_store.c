@@ -313,10 +313,10 @@ int barrier_arrive(uint64_t id, pid_t pid) {
             return -1;
         }
 
-        canvases[i].barrier_pids[canvases[i].barrier_count] = pid;
+        canvases[i].barrier_pids[canvases[i].barrier_count] = pid; 
         canvases[i].barrier_count++;
 
-        return 0;
+       
     }
 
     return -1;
