@@ -253,15 +253,9 @@ int share_canvas_with_user(uint64_t id,
 
     for (int i = 0; i < MAX_CANVASES; i++) {
 
-        if (!canvases[i].in_use) {
+        if (!canvases[i].in_use || canvases[i].id != id) {
             continue;
         }
-
-        /*
-         * only canvas owner can share
-         */
-        if (canvases[i].id == id &&
-            canvases[i].owner == owner) {
 
             /*
              * already shared
@@ -294,7 +288,7 @@ int share_canvas_with_user(uint64_t id,
 
             return 0;
         }
-    }
+    
 
     return -1;
 }
