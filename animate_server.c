@@ -214,24 +214,9 @@ int main(int argc, char** argv, char** envp) {
                 
                 rpc_type type = parse_client_request(buffer);
                
-                if (type == RPC_GENERATE) {
-                    task t;
-
-                    t.fd_s2c = client->fd_s2c;
-                    t.client_pid = client->pid;
-
-                    strncpy(t.username,
-                            client->username,
-                            sizeof(t.username) - 1);
-
-                    strncpy(t.request,
-                            buffer,
-                            sizeof(t.request) - 1);
-
-                    enqueue(&task_queue, t);
-                } else {
-                    handle_rpc(client, buffer);
-                }
+                
+                handle_rpc(client, buffer);
+                
 
                 if (client->disconnected) {
                     continue;

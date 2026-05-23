@@ -339,8 +339,7 @@ int barrier_ready(uint64_t id) {
             continue;
         }
 
-        int expected = canvases[i].shared_user_count + 1;
-        return canvases[i].barrier_count >= expected;
+        return canvases[i].barrier_count >= 2;
     }
 
     return 0;
