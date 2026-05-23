@@ -2,9 +2,10 @@
 #define QUEUE_H
 
 #include <pthread.h>
+#include "common.h"
 
 typedef struct task {
-    int client_fd;
+    client_conn *client;
     char request[256];
 } task;
 

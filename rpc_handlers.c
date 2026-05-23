@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 #define MAX_CANVASES 1024
 #define MAX_SPRITES 4096
 #define MAX_PLACEMENTS 8192

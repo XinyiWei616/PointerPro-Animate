@@ -12,6 +12,10 @@ void object_store_init(void);
 int store_canvas(struct canvas *canvas, pid_t owner, uint64_t *out_id, size_t width, size_t height);
 struct canvas *get_canvas(uint64_t id, pid_t owner);
 int remove_canvas(uint64_t id, pid_t owner);
+int get_canvas_dimensions(uint64_t id,
+                          pid_t owner,
+                          size_t *width,
+                          size_t *height);
 
 /* sprite */
 int store_sprite(struct sprite *sprite, pid_t owner, uint64_t *out_id);

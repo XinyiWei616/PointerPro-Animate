@@ -1,6 +1,10 @@
 #ifndef COMMON_H
 #define COMMON_H
 
+#include <limits.h>
+#include <sys/types.h>
+#include <time.h>
+
 typedef struct client_conn {
     pid_t pid;
     int fd_c2s;
@@ -14,3 +18,5 @@ typedef struct client_conn {
     int authorized;
     char username[100];
 } client_conn;
+
+#endif

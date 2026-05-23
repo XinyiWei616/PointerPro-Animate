@@ -107,4 +107,8 @@ int send_value_error(int fd);
 
 int send_internal_error(int fd);
 
+int send_generate_data_failed(int fd);
+int send_generate_movie_failed(int fd);
+int send_generate_success(int fd);
+
 #endif
