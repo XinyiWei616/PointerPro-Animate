@@ -2,23 +2,10 @@
 #define RPC_HANDLERS_H
 
 #include "protocol.h"
+#include "common.h"
 #include <sys/types.h>
 #include <limits.h>
 #include <time.h>
-
-typedef struct client_conn {
-    pid_t pid;
-    int fd_c2s;
-    int fd_s2c;
-
-    char FIFO_C2S[PATH_MAX];
-    char FIFO_S2C[PATH_MAX];
-
-    time_t disconnect_time;
-    int disconnected;
-    int authorized;
-    char username[100];
-} client_conn;
 
 void handle_rpc(client_conn *client, const char *buffer);
 
