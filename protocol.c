@@ -87,9 +87,18 @@ rpc_type parse_client_request(const char *buffer) {
     if (strcmp(cmd, "generate") == 0) {
         return RPC_GENERATE;
     }
+    
+    if (strcmp(cmd, "share_canvas") == 0) {
+        return RPC_SHARE_CANVAS;
+    }
+
 
     if (strcmp(cmd, "Disconnect") == 0) {
         return RPC_DISCONNECT;
+    }
+
+    if (strcmp(cmd, "barrier") == 0) {
+        return RPC_BARRIER;
     }
 
     return RPC_UNKNOWN;
