@@ -2,7 +2,7 @@
 
 void queue_init(queue *q) {
     q->front = 0;
-    q->rear = -1;
+    q->rear = 0;
     q->size = 0;
     pthread_mutex_init(&q->mutex, NULL);
     pthread_cond_init(&q->cond, NULL);
@@ -10,14 +10,16 @@ void queue_init(queue *q) {
 
 void enqueue(queue *q, task t) {
     pthread_mutex_lock(&q->mutex);
+
     if (q->size == 1024) {
         pthread_mutex_unlock(&q->mutex);
         return;
     }
-    
+
     q->tasks[q->rear] = t;
     q->rear = (q->rear + 1) % 1024;
     q->size++;
+
     pthread_cond_signal(&q->cond);
     pthread_mutex_unlock(&q->mutex);
 }
