@@ -17,9 +17,13 @@ static void *worker_loop(void *arg) {
         task t = dequeue(global_queue);
 
         char response[128];
+        response[0] = '\0';
         execute_rpc(&t, response, sizeof(response));
 
-        store_response(t.client_pid, t.seq, response);
+        if(response[0] != '\0') {
+            store_response(t.client_pid, t.seq, response);
+        }
+            
     }
 
     return NULL;
