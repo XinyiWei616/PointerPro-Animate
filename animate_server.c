@@ -292,7 +292,15 @@ int main(int argc, char** argv, char** envp) {
                 strncpy(t.request, buffer, sizeof(t.request) - 1);
                 t.request[sizeof(t.request) - 1] = '\0';
 
-                enqueue(&task_queue, t);
+                char response[RESPONSE_SIZE];
+                response[0] = '\0';
+                 
+                execute_rpc(&t, response, sizeof(response));
+
+                if (response[0] != '\0') {
+                    store_response(t.client_pid, t.seq, response);
+                }
+                //enqueue(&task_queue, t);
                 
              } 
              line = strtok_r(NULL, "\n", &saveptr);
