@@ -78,7 +78,7 @@ static int check_user(const char *username) {
 
     if (sscanf(t->request, "create_canvas %zu %zu %u",
                &width, &height, &color) != 3) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
@@ -86,7 +86,7 @@ static int check_user(const char *username) {
         animate_create_canvas(height, width, (color_t)color);
 
     if (canvas == NULL) {
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
 
@@ -94,46 +94,46 @@ static int check_user(const char *username) {
 
     if (store_canvas(canvas, t->client_pid, &id, width, height) == -1) {
         animate_destroy_canvas(canvas);
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
 
-    make_success_value_response(respond, respond_size, id);
+    make_success_value(respond, respond_size, id);
 }
 
 void handle_destroy_canvas(task* t, char* respond, size_t respond_size) {
     unsigned long long id_raw;
 
     if (sscanf(t->request, "destroy_canvas %llu", &id_raw) != 1) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
     struct canvas *canvas = get_canvas((uint64_t)id_raw, t->client_pid);
 
     if (canvas == NULL) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
     animate_destroy_canvas(canvas);
     remove_canvas((uint64_t)id_raw, t->client_pid);
 
-    make_success_response(respond, respond_size);
+    make_success(respond, respond_size);
 }
 
 void handle_create_sprite(task* t, char* respond, size_t respond_size) {
     char filename[256];
 
     if (sscanf(t->request, "create_sprite %255s", filename) != 1) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
     struct sprite *sprite = animate_create_sprite(filename);
 
     if (sprite == NULL) {
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
 
@@ -141,11 +141,11 @@ void handle_create_sprite(task* t, char* respond, size_t respond_size) {
 
     if (store_sprite(sprite, t->client_pid, &id) == -1) {
         animate_destroy_sprite(sprite);
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
 
-    make_success_value_response(respond, respond_size, id);
+    make_success_value(respond, respond_size, id);
 }
 
 void handle_create_rectangle(task* t, char* respond, size_t respond_size) {
@@ -156,12 +156,12 @@ void handle_create_rectangle(task* t, char* respond, size_t respond_size) {
 
     if (sscanf(t->request, "create_rectangle %zu %zu %u %d",
                &width, &height, &color, &filled) != 4) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
     if (filled != 0 && filled != 1) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
@@ -173,11 +173,11 @@ void handle_create_rectangle(task* t, char* respond, size_t respond_size) {
 
     if (store_sprite(sprite, t->client_pid, &id) == -1) {
         animate_destroy_sprite(sprite);
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
 
-    make_success_value_response(respond, respond_size, id);
+    make_success_value(respond, respond_size, id);
 }
 
 void handle_create_circle(task* t, char* respond, size_t respond_size) {
@@ -187,19 +187,19 @@ void handle_create_circle(task* t, char* respond, size_t respond_size) {
 
     if (sscanf(t->request, "create_circle %zu %u %d",
                &radius, &color, &filled) != 3) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
     if (filled != 0 && filled != 1) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
     struct sprite *sprite =
         animate_create_circle(radius, (color_t)color, filled);
     if (sprite == NULL) {
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
 
@@ -207,18 +207,18 @@ void handle_create_circle(task* t, char* respond, size_t respond_size) {
 
     if (store_sprite(sprite, t->client_pid, &id) == -1) {
         animate_destroy_sprite(sprite);
-        make_internal_error_response(respond, respond_size );
+        make_internal_error(respond, respond_size );
         return;
     }
 
-    make_success_value_response(respond, respond_size, id);
+    make_success_value(respond, respond_size, id);
 }
 
 void handle_destroy_sprite(task* t, char* respond, size_t respond_size) {
     unsigned long long id_raw;
 
     if (sscanf(t->request, "destroy_sprite %llu", &id_raw) != 1) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
@@ -226,7 +226,7 @@ void handle_destroy_sprite(task* t, char* respond, size_t respond_size) {
     struct sprite *spr = get_sprite((uint64_t)id_raw, t->client_pid);
 
     if (spr == NULL) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
@@ -234,7 +234,7 @@ void handle_destroy_sprite(task* t, char* respond, size_t respond_size) {
     if(result == false) {
         remove_sprite(id, t->client_pid);
     }
-        make_success_value_response(respond, respond_size, result ? 1 : 0);
+        make_success_value(respond, respond_size, result ? 1 : 0);
 }
 
 void handle_place_sprite(task* t, char* respond, size_t respond_size) {
@@ -245,45 +245,45 @@ void handle_place_sprite(task* t, char* respond, size_t respond_size) {
 
     if (sscanf(t->request, "place_sprite %llu %llu %lld %lld",
                &canvas_id, &sprite_id, &x, &y) != 4) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
     struct canvas *canvas = get_canvas((uint64_t)canvas_id, t->client_pid);
     struct sprite *sprite = get_sprite((uint64_t)sprite_id, t->client_pid);
 
     if (canvas == NULL || sprite == NULL ){
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
     struct sprite_placement *placement =
         animate_place_sprite(canvas, sprite, (ssize_t)x, (ssize_t)y);
     if (placement == NULL) {
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
     
     uint64_t id;
     if (store_placement(placement, t->client_pid, &id) == -1) {
         animate_destroy_placement(placement);
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
-    make_success_value_response(respond, respond_size, id);
+    make_success_value(respond, respond_size, id);
 }
 
 void handle_destroy_placement(task* t, char* respond, size_t respond_size) {
     unsigned long long id_raw;
 
     if (sscanf(t->request, "destroy_placement %llu", &id_raw) != 1) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
     uint64_t id = (uint64_t)id_raw;
     struct sprite_placement *placement = get_placement(id, t->client_pid);
 
     if (placement == NULL) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
@@ -291,7 +291,7 @@ void handle_destroy_placement(task* t, char* respond, size_t respond_size) {
 
     remove_placement(id, t->client_pid);
 
-    make_success_value_response(respond, respond_size, 1);
+    make_success_value(respond, respond_size, 1);
 }
 
 static void handle_placement(task* t,
@@ -301,19 +301,19 @@ static void handle_placement(task* t,
     char cmd[32];
 
     if (sscanf(t->request, "%31s %llu", cmd, &id_raw) != 2) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
     struct sprite_placement *placement = get_placement((uint64_t)id_raw, t->client_pid);
 
     if (placement == NULL ) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
     fn(placement);
-    make_success_response(respond, respond_size);
+    make_success(respond, respond_size);
 
 }
 
@@ -342,19 +342,19 @@ void handle_set_animation_params(task* t, char* respond, size_t respond_size) {
 
     if (sscanf(t->request, "set_animation_params %llu %lld %lld %lld %lld",
                &id_raw, &vx, &vy, &ax, &ay) != 5) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
     struct sprite_placement *placement = get_placement((uint64_t)id_raw, t->client_pid);
 
     if (placement == NULL ) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
     animate_set_animation_params(placement, vx, vy, ax, ay);
-    make_success_response(respond, respond_size);
+    make_success(respond, respond_size);
 }
 
 void handle_disconnect_main(client_conn *client) {
@@ -381,12 +381,12 @@ void handle_generate(task* t, char* respond, size_t respond_size) {
                &start,
                &end,
                &frame_rate) != 5) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
     if (start > end || frame_rate == 0) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
@@ -394,13 +394,13 @@ void handle_generate(task* t, char* respond, size_t respond_size) {
     struct canvas *canvas = get_canvas(canvas_id, t->client_pid);
 
     if (canvas == NULL) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
     size_t frame_size = animate_frame_size_bytes(canvas);
     if (frame_size == 0) {
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
 
@@ -414,14 +414,14 @@ void handle_generate(task* t, char* respond, size_t respond_size) {
 
     FILE *dat = fopen(dat_path, "wb");
     if (dat == NULL) {
-        make_generate_data_failed_response(respond, respond_size);
+        make_generate_data_failed(respond, respond_size);
         return;
     }
 
     void *frame_buf = malloc(frame_size);
     if (frame_buf == NULL) {
         fclose(dat);
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
 
@@ -431,7 +431,7 @@ void handle_generate(task* t, char* respond, size_t respond_size) {
         if (fwrite(frame_buf, 1, frame_size, dat) != frame_size) {
             free(frame_buf);
             fclose(dat);
-            make_generate_data_failed_response(respond, respond_size);
+            make_generate_data_failed(respond, respond_size);
             return;
         }
     }
@@ -439,7 +439,7 @@ void handle_generate(task* t, char* respond, size_t respond_size) {
     free(frame_buf);
 
     if (fclose(dat) != 0) {
-        make_generate_data_failed_response(respond, respond_size);
+        make_generate_data_failed(respond, respond_size);
         return;
     }
 
@@ -453,7 +453,7 @@ void handle_generate(task* t, char* respond, size_t respond_size) {
     size_t height;
 
     if (get_canvas_dimensions(canvas_id, t->client_pid, &width, &height) == -1) {
-        make_internal_error_response(respond, respond_size);
+        make_internal_error(respond, respond_size);
         return;
     }
 
@@ -473,11 +473,11 @@ void handle_generate(task* t, char* respond, size_t respond_size) {
     int status = system(command);
 
     if (status != 0) {
-        make_generate_movie_failed_response(respond, respond_size);
+        make_generate_movie_failed(respond, respond_size);
         return;
     }
 
-    make_generate_success_response(respond, respond_size);
+    make_generate_success(respond, respond_size);
 }
 
 void handle_generate_task(task *t) {
@@ -494,32 +494,32 @@ void handle_share_canvas(task* t, char* respond, size_t respond_size) {
     char username[100];
 
     if (sscanf(t->request, "share_canvas %llu %99s", &id_raw, username) != 2) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
     uint64_t id = (uint64_t)id_raw;
 
     if (share_canvas_with_user(id, t->client_pid, username) == -1) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
-    make_success_response(respond, respond_size);
+    make_success(respond, respond_size);
 }
 
 void handle_barrier(task* t, char* respond, size_t respond_size) {
     unsigned long long id_raw;
 
     if (sscanf(t->request, "barrier %llu", &id_raw) != 1) {
-        make_rpc_failed_response(respond, respond_size);
+        make_rpc_failed(respond, respond_size);
         return;
     }
 
     uint64_t id = (uint64_t)id_raw;
 
     if (barrier_arrive(id, t->client_pid, t->fd_s2c) == -1) {
-        make_value_error_response(respond, respond_size);
+        make_value_error(respond, respond_size);
         return;
     }
 
@@ -601,7 +601,7 @@ void execute_rpc(task *t, char *response, size_t response_size) {
             break;
 
         default:
-            make_rpc_failed_response(response, response_size);
+            make_rpc_failed(response, response_size);
             break;
     }
 }
