@@ -12,6 +12,11 @@
 #include <time.h>
 #include <unistd.h>
 
+static long long now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
 
 static int check_user(const char *username) {
     FILE *file = fopen("users.txt", "r");
@@ -55,13 +60,13 @@ static int check_user(const char *username) {
         } else if (balance == -1) {
             write(client->fd_s2c, "Reject BALANCE\n", strlen("Reject BALANCE\n"));
             client->disconnected = 1;
-            client->disconnect_time = time(NULL) + 1;
+            client->disconnect_time_ms = now_ms() + 1000;
         } else {
             write(client->fd_s2c,
                 "Reject UNAUTHORISED\n",
                 strlen("Reject UNAUTHORISED\n"));
             client->disconnected = 1;
-            client->disconnect_time = time(NULL) + 1;
+            client->disconnect_time_ms = now_ms + 1000;
         }
     }
 
@@ -362,7 +367,7 @@ void handle_disconnect_main(client_conn *client) {
         return;
     }
     client->disconnected = 1;
-    client->disconnect_time = time(NULL) + 1;
+    client->disconnect_time_ms = now_ms() + 1000;
     send_success(client->fd_s2c);
 }
 

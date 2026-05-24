@@ -29,6 +29,12 @@ static client_conn clients[MAX_CLIENTS]; // Array to store client connections
 static int client_count = 0; // Counter for the number of connected clients
 struct epoll_event ev; // Event structure for epoll
 
+static long long now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
 static void sigusr1_handler(int sig, siginfo_t *info, void *ucontext) {
     (void)sig;
     (void)ucontext;
@@ -340,11 +346,12 @@ int main(int argc, char** argv, char** envp) {
         pthread_mutex_unlock(&client_lock);
        
         // Check for clients that have been marked as disconnected and remove them after 1 second
-        time_t current_time = time(NULL);
+        long long current_time = now_ms();
         pthread_mutex_lock(&client_lock);
         for (int i = 0; i < client_count; i++) {
+        
         if (clients[i].disconnected &&
-            current_time >= clients[i].disconnect_time) {
+            current_time >= clients[i].disconnect_time_ms) {
 
             pid_t old_pid = clients[i].pid;
 

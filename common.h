@@ -14,7 +14,7 @@ typedef struct client_conn {
     char FIFO_C2S[PATH_MAX];
     char FIFO_S2C[PATH_MAX];
 
-    time_t disconnect_time;
+    long long disconnect_time_ms;
     int disconnected;
     int authorized;
     char username[100];
