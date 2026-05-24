@@ -8,12 +8,13 @@ libanimate:
 		false; \
 	fi
 
-SERVER_SRC = animate_server.c \
-			 protocol.c \
-			 rpc_handlers.c \
-			 obj_store.c \
-			 queue.c \
-			 thread_pool.c
+SERVER_SRC = SERVER_SRC = animate_server.c \
+             protocol.c \
+             rpc_handlers.c \
+             obj_store.c \
+             queue.c \
+             thread_pool.c \
+             respond_store.c
 
 CLIENT_SRC = animate_client.c protocol.c
 
