@@ -19,7 +19,8 @@
 #include <sys/epoll.h>
 #include <errno.h>
 #include <time.h>
-
+pthread_mutex_t client_lock =
+    PTHREAD_MUTEX_INITIALIZER;
 
 static volatile sig_atomic_t pending_client = 0;
 static int epfd; // epoll file descriptor
@@ -93,6 +94,7 @@ static client_conn create_client_fifo(pid_t client_pid){
 
     // Return the file descriptor for the client-to-server FIFO to be monitored by epoll
     client_conn client;
+    memset(&client, 0, sizeof(client));
     client.pid = client_pid;
     client.fd_c2s = fd_c2s;
     client.fd_s2c = fd_s2c;
@@ -125,11 +127,14 @@ static void remove_client_from_epoll(client_conn *client) {
 }
 
 static client_conn* find_client_by_fd(int fd) {
+    pthread_mutex_lock(&client_lock);
     for (int i = 0; i < client_count; i++) {
         if (clients[i].fd_c2s == fd) {
+            pthread_mutex_unlock(&client_lock);
             return &clients[i];
         }
     }
+    pthread_mutex_unlock(&client_lock);
     return NULL;
 }
 
@@ -192,10 +197,13 @@ int main(int argc, char** argv, char** envp) {
                     "too many clients\n");}
             else{
                 client_conn client = create_client_fifo(pending_client);
+                pthread_mutex_lock(&client_lock);
                 clients[client_count++] = client; // Store the client connection in the array
+                pthread_mutex_unlock(&client_lock);
                 add_client_to_epoll(&clients[client_count - 1]); // Add the client's FIFO to epoll monitoring
                 printf("Added client with PID %d (fd %d)\n", client.pid, client.fd_c2s);
                 fflush(stdout);
+                
             }
                 // Reset pending client after setting up the FIFO and epoll monitoring
                 pending_client = 0;
@@ -282,6 +290,7 @@ int main(int argc, char** argv, char** envp) {
                 unlink(fifo_s2c);
 
                 // Remove the client from the clients array
+                pthread_mutex_lock(&client_lock);
                 for (int j = 0; j < client_count; j++) {
                     if (clients[j].pid == client->pid) {
                         clients[j] = clients[client_count - 1]; // Replace with the last client
@@ -289,6 +298,7 @@ int main(int argc, char** argv, char** envp) {
                         break;
                     }
                 }
+                pthread_mutex_unlock(&client_lock);
                 continue;
 
             } else {
@@ -298,13 +308,15 @@ int main(int argc, char** argv, char** envp) {
                 }
         }
 
+        pthread_mutex_lock(&client_lock);
         for (int i = 0; i < client_count; i++) {
             flush_client_responses(&clients[i]);
         }
-
+        pthread_mutex_unlock(&client_lock);
        
         // Check for clients that have been marked as disconnected and remove them after 1 second
         time_t current_time = time(NULL);
+        pthread_mutex_lock(&client_lock);
         for (int i = 0; i < client_count; i++) {
         if (clients[i].disconnected &&
             current_time >= clients[i].disconnect_time) {
@@ -333,5 +345,6 @@ int main(int argc, char** argv, char** envp) {
             fflush(stdout);
         }
     }
+    pthread_mutex_unlock(&client_lock);
 }
 }

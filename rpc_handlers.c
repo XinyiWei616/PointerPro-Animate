@@ -11,13 +11,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
-#define MAX_CANVASES 1024
-#define MAX_SPRITES 4096
-#define MAX_PLACEMENTS 8192
-#define MAX_SHARED_USERS 32
 
-
-static uint64_t next_id = 1;
 
 static int check_user(const char *username) {
     FILE *file = fopen("users.txt", "r");
@@ -153,7 +147,7 @@ void handle_create_rectangle(task* t, char* respond, size_t respond_size) {
     size_t height;
     unsigned color;
     int filled;
-
+    
     if (sscanf(t->request, "create_rectangle %zu %zu %u %d",
                &width, &height, &color, &filled) != 4) {
         make_rpc_failed(respond, respond_size);
@@ -168,7 +162,11 @@ void handle_create_rectangle(task* t, char* respond, size_t respond_size) {
     struct sprite *sprite =
         animate_create_rectangle(width, height, (color_t)color, filled);
     
-
+    if (sprite == NULL) {
+        make_internal_error(respond, respond_size);
+        return;
+    }
+    
     uint64_t id;
 
     if (store_sprite(sprite, t->client_pid, &id) == -1) {
@@ -291,7 +289,7 @@ void handle_destroy_placement(task* t, char* respond, size_t respond_size) {
 
     remove_placement(id, t->client_pid);
 
-    make_success_value(respond, respond_size, 1);
+    make_success(respond, respond_size);
 }
 
 static void handle_placement(task* t,
@@ -509,10 +507,11 @@ void handle_barrier(task* t, char* respond, size_t respond_size) {
 
     uint64_t id = (uint64_t)id_raw;
 
-    if (barrier_arrive(id, t->client_pid, t->fd_s2c) == -1) {
+    if (barrier_arrive(id, t->client_pid, t->seq) == -1) {
         make_value_error(respond, respond_size);
         return;
     }
+    respond[0] = '\0';
 
     if (barrier_ready(id)) {
         barrier_release(id);
