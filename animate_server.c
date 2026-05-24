@@ -197,6 +197,8 @@ int main(int argc, char** argv, char** envp) {
                     "too many clients\n");}
             else{
                 client_conn client = create_client_fifo(pending_client);
+                client_conn *new_client;
+
                 pthread_mutex_lock(&client_lock);
                 
                 clients[client_count] = client;
