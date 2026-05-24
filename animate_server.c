@@ -238,6 +238,9 @@ int main(int argc, char** argv, char** envp) {
             char buffer[256];
             ssize_t bytes_read = read(fd, buffer, sizeof(buffer) - 1);
 
+            char *saveptr = NULL;
+            char *line = strtok_r(buffer, "\n", &saveptr);
+
             char fifo_c2s[PATH_MAX];
             char fifo_s2c[PATH_MAX];
             strcpy(fifo_c2s, client->FIFO_C2S);
@@ -247,8 +250,11 @@ int main(int argc, char** argv, char** envp) {
                 buffer[bytes_read] = '\0'; // Null-terminate the buffer
                 printf("Received from client (fd %d): %s\n", fd, buffer);
                 fflush(stdout);
+                while (line!= NULL){
+                    char request[256];
+                    snprintf(request, sizeof(request), "%s\n", line);
                 
-                rpc_type type = parse_client_request(buffer);
+                    rpc_type type = parse_client_request(request);
                
                 
                 if (client->disconnected) {
@@ -256,36 +262,11 @@ int main(int argc, char** argv, char** envp) {
                 }
 
                 if (type == RPC_LOGIN) {
-                    handle_login_main(client, buffer);
-                    
-                    if (type == RPC_LOGIN) {
-
-                    handle_login_main(client, buffer);
-                
-
-                    if (client->disconnected) {
-                        if (epoll_ctl(epfd,
-                                    EPOLL_CTL_DEL,
-                                    client->fd_c2s,
-                                    NULL) == -1) {
-
-                            perror("epoll_ctl DEL after reject");
-                        }
-                    }
-
-                    continue;
-                }
-
-                    if (client->disconnected) {
-                        epoll_ctl(epfd, EPOLL_CTL_DEL, client->fd_c2s, NULL);
-                    }
-                    continue;
-                }
-
-                if (type == RPC_DISCONNECT) {
+                    handle_login_main(client, request);
+                }else if(type == RPC_DISCONNECT) {
                     handle_disconnect_main(client);
                     continue;
-                }
+                }else{
 
                 task t;
 
@@ -301,7 +282,12 @@ int main(int argc, char** argv, char** envp) {
 
                 enqueue(&task_queue, t);
                 
-             } else if (bytes_read == 0) {
+             } 
+             line = strtok_r(NULL, "\n", &saveptr);
+            }
+        }
+             
+             else if (bytes_read == 0) {
     
 
                 
@@ -379,5 +365,7 @@ int main(int argc, char** argv, char** envp) {
         }
     }
     pthread_mutex_unlock(&client_lock);
-}
-}
+        }
+    }
+
+
