@@ -289,10 +289,16 @@ int main(int argc, char** argv, char** envp) {
                 strncpy(t.username, client->username, sizeof(t.username) - 1);
                 t.username[sizeof(t.username) - 1] = '\0';
 
-                strncpy(t.request, buffer, sizeof(t.request) - 1);
+                strncpy(t.request, request, sizeof(t.request) - 1);
                 t.request[sizeof(t.request) - 1] = '\0';
 
-                //enqueue(&task_queue, t);
+                enqueue(&task_queue, t);
+                // test
+                printf("ENQUEUE pid=%d seq=%llu req=%s",
+                    t.client_pid,
+                    (unsigned long long)t.seq,
+                    t.request);
+                fflush(stdout);
                 
              } 
              line = strtok_r(NULL, "\n", &saveptr);

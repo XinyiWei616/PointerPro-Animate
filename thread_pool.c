@@ -4,6 +4,7 @@
 
 #include <pthread.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 static pthread_t *workers = NULL;
 static int worker_count = 0;
@@ -15,10 +16,18 @@ static void *worker_loop(void *arg) {
 
     while (!shutting_down) {
         task t = dequeue(global_queue);
-
+        
         char response[128];
         response[0] = '\0';
         execute_rpc(&t, response, sizeof(response));
+
+        // test
+        printf("ENQUEUE pid=%d seq=%llu req=%s",
+            t.client_pid,
+            (unsigned long long)t.seq,
+            t.request);
+        fflush(stdout);
+
 
         if(response[0] != '\0') {
             store_response(t.client_pid, t.seq, response);
