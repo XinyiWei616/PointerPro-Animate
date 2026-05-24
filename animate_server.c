@@ -293,7 +293,8 @@ int main(int argc, char** argv, char** envp) {
                 t.request[sizeof(t.request) - 1] = '\0';
 
                 enqueue(&task_queue, t);
-            
+                
+             } 
              line = strtok_r(NULL, "\n", &saveptr);
             }
         }
