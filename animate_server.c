@@ -249,6 +249,10 @@ int main(int argc, char** argv, char** envp) {
 
                 if (type == RPC_LOGIN) {
                     handle_login_main(client, buffer);
+
+                    if (client->disconnected) {
+                        epoll_ctl(epfd, EPOLL_CTL_DEL, client->fd_c2s, NULL);
+                    }
                     continue;
                 }
 
