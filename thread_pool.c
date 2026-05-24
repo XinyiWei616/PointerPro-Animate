@@ -21,14 +21,6 @@ static void *worker_loop(void *arg) {
         response[0] = '\0';
         execute_rpc(&t, response, sizeof(response));
 
-        // test
-        printf("ENQUEUE pid=%d seq=%llu req=%s",
-            t.client_pid,
-            (unsigned long long)t.seq,
-            t.request);
-        fflush(stdout);
-
-
         if(response[0] != '\0') {
             store_response(t.client_pid, t.seq, response);
         }

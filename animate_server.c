@@ -293,14 +293,7 @@ int main(int argc, char** argv, char** envp) {
                 t.request[sizeof(t.request) - 1] = '\0';
 
                 enqueue(&task_queue, t);
-                // test
-                printf("ENQUEUE pid=%d seq=%llu req=%s",
-                    t.client_pid,
-                    (unsigned long long)t.seq,
-                    t.request);
-                fflush(stdout);
-                
-             } 
+            
              line = strtok_r(NULL, "\n", &saveptr);
             }
         }
