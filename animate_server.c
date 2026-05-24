@@ -238,8 +238,6 @@ int main(int argc, char** argv, char** envp) {
             char buffer[256];
             ssize_t bytes_read = read(fd, buffer, sizeof(buffer) - 1);
 
-            char *saveptr = NULL;
-            char *line = strtok_r(buffer, "\n", &saveptr);
 
             char fifo_c2s[PATH_MAX];
             char fifo_s2c[PATH_MAX];
@@ -250,6 +248,10 @@ int main(int argc, char** argv, char** envp) {
                 buffer[bytes_read] = '\0'; // Null-terminate the buffer
                 printf("Received from client (fd %d): %s\n", fd, buffer);
                 fflush(stdout);
+                
+                char *saveptr = NULL;
+                char *line = strtok_r(buffer, "\n", &saveptr);
+                
                 while (line!= NULL){
                     char request[256];
                     snprintf(request, sizeof(request), "%s\n", line);
@@ -258,14 +260,18 @@ int main(int argc, char** argv, char** envp) {
                
                 
                 if (client->disconnected) {
+                    line = strtok_r(NULL, "\n", &saveptr);
                     continue;
                 }
 
                 if (type == RPC_LOGIN) {
                     handle_login_main(client, request);
+                    if (client->disconnected) {
+                    epoll_ctl(epfd, EPOLL_CTL_DEL, client->fd_c2s, NULL);
+                }
                 }else if(type == RPC_DISCONNECT) {
                     handle_disconnect_main(client);
-                    continue;
+                    epoll_ctl(epfd, EPOLL_CTL_DEL, client->fd_c2s, NULL);
                 }else{
 
                 task t;
