@@ -489,37 +489,37 @@ void handle_generate_task(task *t) {
     handle_generate(&client, t->request, sizeof(t->request));
 }
 
-void handle_share_canvas(client_conn *client, const char *buffer) {
+void handle_share_canvas(task* t, char* respond, size_t respond_size) {
     unsigned long long id_raw;
     char username[100];
 
-    if (sscanf(buffer, "share_canvas %llu %99s", &id_raw, username) != 2) {
-        send_rpc_failed(client->fd_s2c);
+    if (sscanf(t->request, "share_canvas %llu %99s", &id_raw, username) != 2) {
+        make_rpc_failed_response(respond, respond_size);
         return;
     }
 
     uint64_t id = (uint64_t)id_raw;
 
-    if (share_canvas_with_user(id, client->pid, username) == -1) {
-        send_value_error(client->fd_s2c);
+    if (share_canvas_with_user(id, t->client_pid, username) == -1) {
+        make_value_error_response(respond, respond_size);
         return;
     }
 
-    send_success(client->fd_s2c);
+    make_success_response(respond, respond_size);
 }
 
-void handle_barrier(client_conn *client, const char *buffer) {
+void handle_barrier(task* t, char* respond, size_t respond_size) {
     unsigned long long id_raw;
 
-    if (sscanf(buffer, "barrier %llu", &id_raw) != 1) {
-        send_rpc_failed(client->fd_s2c);
+    if (sscanf(t->request, "barrier %llu", &id_raw) != 1) {
+        make_rpc_failed_response(respond, respond_size);
         return;
     }
 
     uint64_t id = (uint64_t)id_raw;
 
-    if (barrier_arrive(id, client->pid, client->fd_s2c) == -1) {
-        send_value_error(client->fd_s2c);
+    if (barrier_arrive(id, t->client_pid, t->fd_s2c) == -1) {
+        make_value_error_response(respond, respond_size);
         return;
     }
 
@@ -528,6 +528,83 @@ void handle_barrier(client_conn *client, const char *buffer) {
     }
 }
 
+void execute_rpc(task *t, char *response, size_t response_size) {
+    if (t == NULL || response == NULL || response_size == 0) {
+        return;
+    }
+
+    rpc_type type = parse_client_request(t->request);
+
+    switch (type) {
+        case RPC_CREATE_CANVAS:
+            handle_create_canvas(t, response, response_size);
+            break;
+
+        case RPC_DESTROY_CANVAS:
+            handle_destroy_canvas(t, response, response_size);
+            break;
+
+        case RPC_CREATE_SPRITE:
+            handle_create_sprite(t, response, response_size);
+            break;
+
+        case RPC_CREATE_RECTANGLE:
+            handle_create_rectangle(t, response, response_size);
+            break;
+
+        case RPC_CREATE_CIRCLE:
+            handle_create_circle(t, response, response_size);
+            break;
+
+        case RPC_DESTROY_SPRITE:
+            handle_destroy_sprite(t, response, response_size);
+            break;
+
+        case RPC_PLACE_SPRITE:
+            handle_place_sprite(t, response, response_size);
+            break;
+
+        case RPC_DESTROY_PLACEMENT:
+            handle_destroy_placement(t, response, response_size);
+            break;
+
+        case RPC_PLACEMENT_UP:
+            handle_placement(t, response, response_size, animate_placement_up);
+            break;
+
+        case RPC_PLACEMENT_DOWN:
+            handle_placement(t, response, response_size, animate_placement_down);
+            break;
+
+        case RPC_PLACEMENT_TOP:
+            handle_placement(t, response, response_size, animate_placement_top);
+            break;
+
+        case RPC_PLACEMENT_BOTTOM:
+            handle_placement(t, response, response_size, animate_placement_bottom);
+            break;
+
+        case RPC_SET_ANIMATION_PARAMS:
+            handle_set_animation_params(t, response, response_size);
+            break;
+
+        case RPC_GENERATE:
+            handle_generate(t, response, response_size);
+            break;
+
+        case RPC_SHARE_CANVAS:
+            handle_share_canvas(t, response, response_size);
+            break;
+
+        case RPC_BARRIER:
+            handle_barrier(t, response, response_size);
+            break;
+
+        default:
+            make_rpc_failed_response(response, response_size);
+            break;
+    }
+}
 
 
 
