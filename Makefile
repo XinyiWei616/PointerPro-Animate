@@ -8,7 +8,7 @@ libanimate:
 		false; \
 	fi
 
-SERVER_SRC = SERVER_SRC = animate_server.c \
+SERVER_SRC = animate_server.c \
              protocol.c \
              rpc_handlers.c \
              obj_store.c \
