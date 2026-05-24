@@ -198,8 +198,13 @@ int main(int argc, char** argv, char** envp) {
             else{
                 client_conn client = create_client_fifo(pending_client);
                 pthread_mutex_lock(&client_lock);
-                clients[client_count++] = client; // Store the client connection in the array
+                
+                clients[client_count] = client;
+                new_client = &clients[client_count];
+                client_count++;
+                
                 pthread_mutex_unlock(&client_lock);
+                
                 add_client_to_epoll(&clients[client_count - 1]); // Add the client's FIFO to epoll monitoring
                 printf("Added client with PID %d (fd %d)\n", client.pid, client.fd_c2s);
                 fflush(stdout);
@@ -222,6 +227,7 @@ int main(int argc, char** argv, char** envp) {
         for (int i = 0; i < nfds; i++) {
 
             int fd = events[i].data.fd; // Get the file descriptor for the client FIFO
+            
             client_conn *client = find_client_by_fd(fd);
             if (client == NULL) {
                 fprintf(stderr, "Client not found for fd %d\n", fd);
@@ -249,6 +255,30 @@ int main(int argc, char** argv, char** envp) {
 
                 if (type == RPC_LOGIN) {
                     handle_login_main(client, buffer);
+                    //test
+                    if (type == RPC_LOGIN) {
+
+    handle_login_main(client, buffer);
+    // test
+    printf("after login disconnected=%d pid=%d disconnect_time=%ld now=%ld\n",
+           client->disconnected,
+           client->pid,
+           client->disconnect_time,
+           time(NULL));
+    fflush(stdout);
+
+    if (client->disconnected) {
+        if (epoll_ctl(epfd,
+                      EPOLL_CTL_DEL,
+                      client->fd_c2s,
+                      NULL) == -1) {
+
+            perror("epoll_ctl DEL after reject");
+        }
+    }
+
+    continue;
+}
 
                     if (client->disconnected) {
                         epoll_ctl(epfd, EPOLL_CTL_DEL, client->fd_c2s, NULL);
@@ -276,6 +306,13 @@ int main(int argc, char** argv, char** envp) {
                 enqueue(&task_queue, t);
                 
              } else if (bytes_read == 0) {
+                // test
+                printf("EOF disconnected=%d pid=%d\n",
+                client->disconnected,
+                client->pid);
+                fflush(stdout);
+
+                
                 if (client->disconnected) {
                     continue;
                 }
