@@ -6,6 +6,8 @@
 #include"rpc_handlers.h"
 #include "thread_pool.h"
 #include "server.h"
+#include "respond_store.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <signal.h>
@@ -130,6 +132,23 @@ static client_conn* find_client_by_fd(int fd) {
     }
     return NULL;
 }
+
+static void flush_client_responses(client_conn *client) {
+
+    char response[RESPONSE_SIZE];
+
+    while (fetch_response(client->pid,
+                          client->next_response,
+                          response,
+                          sizeof(response)) == 0) {
+
+        write(client->fd_s2c, response, strlen(response));
+
+        remove_response(client->pid,client->next_response);
+
+        client->next_response++;
+    }
+}
                     
                 
 int main(int argc, char** argv, char** envp) {
@@ -147,6 +166,7 @@ int main(int argc, char** argv, char** envp) {
         exit(EXIT_FAILURE);
     }
     object_store_init();
+    response_store_init();
     signal(SIGPIPE, SIG_IGN);
     
     setup_signal_handler();
@@ -215,12 +235,34 @@ int main(int argc, char** argv, char** envp) {
                 rpc_type type = parse_client_request(buffer);
                
                 
-                handle_rpc(client, buffer);
-                
-
                 if (client->disconnected) {
                     continue;
                 }
+
+                if (type == RPC_LOGIN) {
+                    handle_login_main(client, buffer);
+                    continue;
+                }
+
+                if (type == RPC_DISCONNECT) {
+                    handle_disconnect_main(client);
+                    continue;
+                }
+
+                task t;
+
+                t.client_pid = client->pid;
+                t.fd_s2c = client->fd_s2c;
+                t.seq = client->next_seq++;
+
+                strncpy(t.username, client->username, sizeof(t.username) - 1);
+                t.username[sizeof(t.username) - 1] = '\0';
+
+                strncpy(t.request, buffer, sizeof(t.request) - 1);
+                t.request[sizeof(t.request) - 1] = '\0';
+
+                enqueue(&task_queue, t);
+                
              } else if (bytes_read == 0) {
                 if (client->disconnected) {
                     continue;
@@ -255,6 +297,11 @@ int main(int argc, char** argv, char** envp) {
                     continue;
                 }
         }
+
+        for (int i = 0; i < client_count; i++) {
+            flush_client_responses(&clients[i]);
+        }
+
        
         // Check for clients that have been marked as disconnected and remove them after 1 second
         time_t current_time = time(NULL);

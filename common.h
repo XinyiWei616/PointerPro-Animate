@@ -17,6 +17,9 @@ typedef struct client_conn {
     int disconnected;
     int authorized;
     char username[100];
+
+    uint64_t next_seq;
+    uint64_t next_response;
 } client_conn;
 
 #endif

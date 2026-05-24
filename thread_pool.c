@@ -13,9 +13,12 @@ static void *worker_loop(void *arg) {
     (void)arg;
 
     while (!shutting_down) {
-        task task = dequeue(global_queue);
+        task t = dequeue(global_queue);
 
-        handle_generate_task(&task);
+        char response[128];
+        execute_rpc(&t, response, sizeof(response));
+
+        store_response(t.client_pid, t.seq, response);
     }
 
     return NULL;

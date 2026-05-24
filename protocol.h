@@ -2,6 +2,7 @@
 #define PROTOCOL_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 /*
  * RPC request types
@@ -110,5 +111,23 @@ int send_internal_error(int fd);
 int send_generate_data_failed(int fd);
 int send_generate_movie_failed(int fd);
 int send_generate_success(int fd);
+
+void make_success(char *out, size_t out_size);
+
+void make_success_value(char *out,
+                        size_t out_size,
+                        uint64_t value);
+
+void make_rpc_failed(char *out, size_t out_size);
+
+void make_value_error(char *out, size_t out_size);
+
+void make_internal_error(char *out, size_t out_size);
+
+void make_generate_data_failed(char *out, size_t out_size);
+
+void make_generate_movie_failed(char *out, size_t out_size);
+
+void make_generate_success(char *out, size_t out_size);
 
 #endif

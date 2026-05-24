@@ -1,15 +1,17 @@
 #include "obj_store.h"
 #include "protocol.h"
 #include <string.h>
+#include <pthread.h>
 
 #define MAX_CANVASES 1024
 #define MAX_SPRITES 4096
 #define MAX_PLACEMENTS 8192
 #define MAX_SHARED_USERS 32
 
+static pthread_mutex_t store_lock = PTHREAD_MUTEX_INITIALIZER;
 typedef struct {
     pid_t pid;
-    int fd_s2c;
+    uint64_t seq;
 } barrier_waiter;
 
 typedef struct {
@@ -59,6 +61,7 @@ int store_canvas(struct canvas *canvas, pid_t owner, uint64_t *out_id, size_t wi
     if (canvas == NULL || out_id == NULL) {
         return -1;
     }
+    pthread_mutex_lock(&store_lock);
 
     for (int i = 0; i < MAX_CANVASES; i++) {
         if (!canvases[i].in_use) {
@@ -72,6 +75,7 @@ int store_canvas(struct canvas *canvas, pid_t owner, uint64_t *out_id, size_t wi
             canvases[i].height = height;
 
             *out_id = id;
+            pthread_mutex_unlock(&store_lock);
             return 0;
         }
     }
@@ -87,12 +91,14 @@ int get_canvas_dimensions(uint64_t id,
         return -1;
     }
 
+    pthread_mutex_lock(&store_lock);
     for (int i = 0; i < MAX_CANVASES; i++) {
         if (canvases[i].in_use &&
             canvases[i].id == id &&
             canvases[i].owner == owner) {
             *width = canvases[i].width;
             *height = canvases[i].height;
+            pthread_mutex_unlock(&store_lock);
             return 0;
         }
     }
@@ -104,11 +110,12 @@ struct canvas *get_canvas(uint64_t id, pid_t owner) {
     if (id == 0) {
         return NULL;
     }
-
+        pthread_mutex_lock(&store_lock);
     for (int i = 0; i < MAX_CANVASES; i++) {
         if (canvases[i].in_use &&
             canvases[i].id == id &&
             canvases[i].owner == owner) {
+            pthread_mutex_unlock(&store_lock);
             return canvases[i].canvas;
         }
     }
@@ -121,14 +128,17 @@ int remove_canvas(uint64_t id, pid_t owner) {
         return -1;
     }
 
+    pthread_mutex_lock(&store_lock);
     for (int i = 0; i < MAX_CANVASES; i++) {
         if (canvases[i].in_use &&
             canvases[i].id == id &&
             canvases[i].owner == owner) {
             memset(&canvases[i], 0, sizeof(canvases[i]));
+            pthread_mutex_unlock(&store_lock);
             return 0;
         }
     }
+    pthread_mutex_unlock(&store_lock);
 
     return -1;
 }
@@ -139,6 +149,7 @@ int store_sprite(struct sprite *sprite, pid_t owner, uint64_t *out_id) {
     if (sprite == NULL || out_id == NULL) {
         return -1;
     }
+    pthread_mutex_lock(&store_lock);
 
     for (int i = 0; i < MAX_SPRITES; i++) {
         if (!sprites[i].in_use) {
@@ -150,10 +161,12 @@ int store_sprite(struct sprite *sprite, pid_t owner, uint64_t *out_id) {
             sprites[i].in_use = 1;
 
             *out_id = id;
+            pthread_mutex_unlock(&store_lock);
             return 0;
         }
     }
 
+    pthread_mutex_unlock(&store_lock);
     return -1;
 }
 
@@ -161,15 +174,18 @@ struct sprite *get_sprite(uint64_t id, pid_t owner) {
     if (id == 0) {
         return NULL;
     }
+    pthread_mutex_lock(&store_lock);
 
     for (int i = 0; i < MAX_SPRITES; i++) {
         if (sprites[i].in_use &&
             sprites[i].id == id &&
             sprites[i].owner == owner) {
+            pthread_mutex_unlock(&store_lock);
             return sprites[i].sprite;
         }
     }
 
+    pthread_mutex_unlock(&store_lock);
     return NULL;
 }
 
@@ -177,16 +193,19 @@ int remove_sprite(uint64_t id, pid_t owner) {
     if (id == 0) {
         return -1;
     }
+    pthread_mutex_lock(&store_lock);
 
     for (int i = 0; i < MAX_SPRITES; i++) {
         if (sprites[i].in_use &&
             sprites[i].id == id &&
             sprites[i].owner == owner) {
             memset(&sprites[i], 0, sizeof(sprites[i]));
+            pthread_mutex_unlock(&store_lock);
             return 0;
         }
     }
 
+    pthread_mutex_unlock(&store_lock);
     return -1;
 }
 
@@ -199,6 +218,7 @@ int store_placement(struct sprite_placement *placement,
         return -1;
     }
 
+    pthread_mutex_lock(&store_lock);
     for (int i = 0; i < MAX_PLACEMENTS; i++) {
         if (!placements[i].in_use) {
             uint64_t id = next_id++;
@@ -209,10 +229,12 @@ int store_placement(struct sprite_placement *placement,
             placements[i].in_use = 1;
 
             *out_id = id;
+            pthread_mutex_unlock(&store_lock);
             return 0;
         }
     }
 
+    pthread_mutex_unlock(&store_lock);
     return -1;
 }
 
@@ -220,15 +242,18 @@ struct sprite_placement *get_placement(uint64_t id, pid_t owner) {
     if (id == 0) {
         return NULL;
     }
+    pthread_mutex_lock(&store_lock);
 
     for (int i = 0; i < MAX_PLACEMENTS; i++) {
         if (placements[i].in_use &&
             placements[i].id == id &&
             placements[i].owner == owner) {
+            pthread_mutex_unlock(&store_lock);
             return placements[i].placement;
         }
     }
 
+    pthread_mutex_unlock(&store_lock);
     return NULL;
 }
 
@@ -236,16 +261,19 @@ int remove_placement(uint64_t id, pid_t owner) {
     if (id == 0) {
         return -1;
     }
+    pthread_mutex_lock(&store_lock);
 
     for (int i = 0; i < MAX_PLACEMENTS; i++) {
         if (placements[i].in_use &&
             placements[i].id == id &&
             placements[i].owner == owner) {
             memset(&placements[i], 0, sizeof(placements[i]));
+            pthread_mutex_unlock(&store_lock);
             return 0;
         }
     }
 
+    pthread_mutex_unlock(&store_lock);
     return -1;
 }
 
@@ -256,6 +284,7 @@ int share_canvas_with_user(uint64_t id,
     if (username == NULL) {
         return -1;
     }
+    pthread_mutex_lock(&store_lock);
 
     for (int i = 0; i < MAX_CANVASES; i++) {
 
@@ -291,15 +320,15 @@ int share_canvas_with_user(uint64_t id,
                 = '\0';
 
             canvases[i].shared_user_count++;
-
+            pthread_mutex_unlock(&store_lock);
             return 0;
         }
     
-
+    pthread_mutex_unlock(&store_lock);
     return -1;
 }
 
-int barrier_arrive(uint64_t id, pid_t pid, int fd_s2c) {
+int barrier_arrive(uint64_t id, pid_t pid, uint64_t seq) {
     if (id == 0) {
         return -1;
     }
@@ -320,7 +349,7 @@ int barrier_arrive(uint64_t id, pid_t pid, int fd_s2c) {
         }
 
         canvases[i].barrier_waiters[canvases[i].barrier_count].pid = pid;
-        canvases[i].barrier_waiters[canvases[i].barrier_count].fd_s2c = fd_s2c;
+        canvases[i].barrier_waiters[canvases[i].barrier_count].seq = seq;
         canvases[i].barrier_count++;
 
         return 0;
@@ -356,7 +385,9 @@ void barrier_release(uint64_t id) {
         }
 
         for (int j = 0; j < canvases[i].barrier_count; j++) {
-            send_success(canvases[i].barrier_waiters[j].fd_s2c);
+            store_response(canvases[i].barrier_waiters[j].pid,
+                           canvases[i].barrier_waiters[j].seq,
+                           "0\n");
         }
 
         memset(canvases[i].barrier_waiters,

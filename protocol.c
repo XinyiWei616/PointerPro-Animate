@@ -161,40 +161,89 @@ int parse_server_response(const char *buffer, rpc_response *res) {
 
     return -1;
 }
+// make resonpse to worker thread
+void make_success(char *out, size_t out_size) {
+    snprintf(out, out_size, "0\n");
+}
+
+void make_success_value(char *out,
+                        size_t out_size,
+                        uint64_t value) {
+    snprintf(out,
+             out_size,
+             "0 %llu\n",
+             (unsigned long long)value);
+}
+
+void make_rpc_failed(char *out, size_t out_size) {
+    snprintf(out, out_size, "-1\n");
+}
+
+void make_value_error(char *out, size_t out_size) {
+    snprintf(out, out_size, "-2\n");
+}
+
+void make_internal_error(char *out, size_t out_size) {
+    snprintf(out, out_size, "-3\n");
+}
+
+void make_generate_data_failed(char *out, size_t out_size) {
+    snprintf(out, out_size, "0 -1\n");
+}
+
+void make_generate_movie_failed(char *out, size_t out_size) {
+    snprintf(out, out_size, "0 0 -1\n");
+}
+
+void make_generate_success(char *out, size_t out_size) {
+    snprintf(out, out_size, "0 0 0\n");
+}
  // server send response helpers to client
 int send_success(int fd) {
-    return write_all(fd, "0\n");
+    char response[64];
+    make_success(response, sizeof(response));
+    return write_all(fd, response);
 }
 
 int send_success_value(int fd, uint64_t value) {
     char response[64];
-
-    snprintf(response, sizeof(response), "0 %llu\n",
-             (unsigned long long)value);
-
+    make_success_value(response, sizeof(response), value);
     return write_all(fd, response);
 }
 
 int send_rpc_failed(int fd) {
-    return write_all(fd, "-1\n");
+    char response[64];
+    make_rpc_failed(response, sizeof(response));
+    return write_all(fd, response);
 }
 
 int send_value_error(int fd) {
-    return write_all(fd, "-2\n");
+    char response[64];
+    make_value_error(response, sizeof(response));
+    return write_all(fd, response);
 }
 
 int send_internal_error(int fd) {
-    return write_all(fd, "-3\n");
+    char response[64];
+    make_internal_error(response, sizeof(response));
+    return write_all(fd, response);
 }
 
 int send_generate_data_failed(int fd) {
-    return write_all(fd, "0 -1\n");
+    char response[64];
+    make_generate_data_failed(response, sizeof(response));
+    return write_all(fd, response);
 }
 
 int send_generate_movie_failed(int fd) {
-    return write_all(fd, "0 0 -1\n");
+    char response[64];
+    make_generate_movie_failed(response, sizeof(response));
+    return write_all(fd, response);
 }
 
 int send_generate_success(int fd) {
-    return write_all(fd, "0 0 0\n");
+    char response[64];
+    make_generate_success(response, sizeof(response));
+    return write_all(fd, response);
 }
+

@@ -7,6 +7,7 @@
 typedef struct {
     pid_t client_pid;
     int fd_s2c;
+    uint64_t seq;
     char username[100];
     char request[256];
 } task;

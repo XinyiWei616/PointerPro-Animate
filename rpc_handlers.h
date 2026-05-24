@@ -10,10 +10,10 @@
 
 void handle_rpc(client_conn *client, const char *buffer);
 
-void handle_login(client_conn *client, const char *buffer);
+void handle_login_main(client_conn *client, const char *buffer);
 void handle_create_canvas(client_conn *client, const char *buffer);
 void handle_destroy_canvas(client_conn *client, const char *buffer);
-void handle_disconnect(client_conn *client);
+void handle_disconnect_main(client_conn *client);
 
 void handle_create_sprite(client_conn *client, const char *buffer);
 void handle_create_rectangle(client_conn *client, const char *buffer);
