@@ -66,7 +66,7 @@ static int check_user(const char *username) {
                 "Reject UNAUTHORISED\n",
                 strlen("Reject UNAUTHORISED\n"));
             client->disconnected = 1;
-            client->disconnect_time_ms = now_ms + 1000;
+            client->disconnect_time_ms = now_ms() + 1000;
         }
     }
 
