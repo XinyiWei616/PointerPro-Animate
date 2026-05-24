@@ -3,6 +3,7 @@
 
 #include "animate/animate.h"
 
+
 #include <stdint.h>
 #include <sys/types.h>
 
@@ -33,7 +34,7 @@ int share_canvas_with_user(uint64_t id, pid_t owner, const char *username);
 
 int canvas_has_access(uint64_t id, pid_t pid, const char *username);
 
-int barrier_arrive(uint64_t id, pid_t pid, int fd_s2c);
+int barrier_arrive(uint64_t id, pid_t pid, uint64_t seq);
 int barrier_ready(uint64_t id);
 void barrier_release(uint64_t id);
 

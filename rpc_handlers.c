@@ -480,15 +480,6 @@ void handle_generate(task* t, char* respond, size_t respond_size) {
     make_generate_success(respond, respond_size);
 }
 
-void handle_generate_task(task *t) {
-    client_conn client;
-    client.pid = t->client_pid;
-    client.fd_s2c = t->fd_s2c;
-    strncpy(client.username, t->username, sizeof(client.username) - 1);
-
-    handle_generate(&client, t->request, sizeof(t->request));
-}
-
 void handle_share_canvas(task* t, char* respond, size_t respond_size) {
     unsigned long long id_raw;
     char username[100];

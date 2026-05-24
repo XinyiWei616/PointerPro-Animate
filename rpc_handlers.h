@@ -8,7 +8,7 @@
 #include <limits.h>
 #include <time.h>
 
-void excute_rpc(task *t, char *response, size_t response_size);
+void execute_rpc(task *t, char *response, size_t response_size);
 
 void handle_login_main(client_conn *client, const char *buffer);
 void handle_create_canvas(task* t, char* respond, size_t respond_size);
@@ -31,7 +31,6 @@ void handle_placement_bottom(task* t, char* respond, size_t respond_size);
 void handle_set_animation_params(task* t, char* respond, size_t respond_size);
 
 void handle_generate(task* t, char* respond, size_t respond_size);
-void handle_generate_task(task *t);
 void handle_share_canvas(task* t, char* respond, size_t respond_size);
 void handle_barrier(task* t, char* respond, size_t respond_size);
 

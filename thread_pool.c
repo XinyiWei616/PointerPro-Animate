@@ -1,5 +1,6 @@
 #include "thread_pool.h"
 #include "rpc_handlers.h"
+#include "respond_store.h"
 
 #include <pthread.h>
 #include <stdlib.h>

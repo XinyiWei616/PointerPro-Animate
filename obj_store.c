@@ -1,5 +1,7 @@
 #include "obj_store.h"
 #include "protocol.h"
+#include "respond_store.h"
+
 #include <string.h>
 #include <pthread.h>
 

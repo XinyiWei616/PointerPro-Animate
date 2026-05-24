@@ -4,6 +4,7 @@
 #include <limits.h>
 #include <sys/types.h>
 #include <time.h>
+#include <stdint.h>
 
 typedef struct client_conn {
     pid_t pid;
