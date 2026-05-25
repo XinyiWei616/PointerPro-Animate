@@ -107,7 +107,9 @@ void handle_destroy_canvas(task* t, char* respond, size_t respond_size) {
         make_rpc_failed(respond, respond_size);
         return;
     }
-
+    attach_shared_canvas_user((uint64_t)id_raw,
+                          t->username,
+                          t->client_pid);
     struct canvas *canvas = get_canvas((uint64_t)id_raw, t->client_pid);
 
     if (canvas == NULL) {
@@ -253,6 +255,9 @@ void handle_place_sprite(task* t, char* respond, size_t respond_size) {
         make_rpc_failed(respond, respond_size);
         return;
     }
+    attach_shared_canvas_user((uint64_t)canvas_id,
+                          t->username,
+                          t->client_pid);
     struct canvas *canvas = get_canvas((uint64_t)canvas_id, t->client_pid);
     struct sprite *sprite = get_sprite((uint64_t)sprite_id, t->client_pid);
 
@@ -396,6 +401,9 @@ void handle_generate(task* t, char* respond, size_t respond_size) {
     }
 
     uint64_t canvas_id = (uint64_t)canvas_id_raw;
+    attach_shared_canvas_user(canvas_id,
+                          t->username,
+                          t->client_pid);
     struct canvas *canvas = get_canvas(canvas_id, t->client_pid);
 
     if (canvas == NULL) {

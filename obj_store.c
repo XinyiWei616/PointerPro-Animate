@@ -82,7 +82,7 @@ int store_canvas(struct canvas *canvas, pid_t owner, uint64_t *out_id, size_t wi
             return 0;
         }
     }
-
+    pthread_mutex_unlock(&store_lock);
     return -1;
 }
 
@@ -105,24 +105,38 @@ int get_canvas_dimensions(uint64_t id,
             return 0;
         }
     }
-
+    pthread_mutex_unlock(&store_lock);
     return -1;
 }
 
-struct canvas *get_canvas(uint64_t id, pid_t owner) {
+struct canvas *get_canvas(uint64_t id, pid_t client_pid) {
     if (id == 0) {
         return NULL;
     }
-        pthread_mutex_lock(&store_lock);
+
+    pthread_mutex_lock(&store_lock);
+
     for (int i = 0; i < MAX_CANVASES; i++) {
-        if (canvases[i].in_use &&
-            canvases[i].id == id &&
-            canvases[i].owner == owner) {
+        if (!canvases[i].in_use || canvases[i].id != id) {
+            continue;
+        }
+
+        if (canvases[i].owner == client_pid) {
+            struct canvas *c = canvases[i].canvas;
             pthread_mutex_unlock(&store_lock);
-            return canvases[i].canvas;
+            return c;
+        }
+
+        for (int j = 0; j < canvases[i].shared_user_count; j++) {
+            if (canvases[i].shared_pids[j] == client_pid) {
+                struct canvas *c = canvases[i].canvas;
+                pthread_mutex_unlock(&store_lock);
+                return c;
+            }
         }
     }
 
+    pthread_mutex_unlock(&store_lock);
     return NULL;
 }
 
