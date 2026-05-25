@@ -351,6 +351,19 @@ int remove_placement(uint64_t id, pid_t owner) {
     pthread_mutex_unlock(&store_lock);
     return -1;
 }
+int is_canvas_user(canvas_entry *entry, pid_t client_pid) {
+    if (entry->owner == client_pid) {
+        return 1;
+    }
+
+    for (int j = 0; j < entry->shared_user_count; j++) {
+        if (entry->shared_pids[j] == client_pid) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
 
 int share_canvas_with_user(uint64_t id,
                            pid_t owner,
