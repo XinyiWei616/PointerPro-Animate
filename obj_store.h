@@ -30,7 +30,10 @@ int store_placement(struct sprite_placement *placement,
 struct sprite_placement *get_placement(uint64_t id, pid_t owner);
 int remove_placement(uint64_t id, pid_t owner);
 
-int share_canvas_with_user(uint64_t id, pid_t owner, const char *username);
+int share_canvas_with_user(uint64_t id,
+                           pid_t owner,
+                           pid_t shared_pid,
+                           const char *username);
 
 int canvas_has_access(uint64_t id, pid_t pid, const char *username);
 
