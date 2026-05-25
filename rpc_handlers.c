@@ -115,8 +115,10 @@ void handle_destroy_canvas(task* t, char* respond, size_t respond_size) {
         return;
     }
 
-    animate_destroy_canvas(canvas);
-    remove_canvas((uint64_t)id_raw, t->client_pid);
+    if (release_canvas((uint64_t)id_raw, t->client_pid) != 0) {
+        make_value_error(respond, respond_size);
+        return;
+    }
 
     make_success(respond, respond_size);
 }

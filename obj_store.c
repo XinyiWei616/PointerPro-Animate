@@ -145,6 +145,38 @@ int remove_canvas(uint64_t id, pid_t owner) {
     return -1;
 }
 
+int release_canvas(uint64_t id, pid_t client_pid) {
+    pthread_mutex_lock(&store_lock);
+
+    for (int i = 0; i < MAX_CANVASES; i++) {
+        if (canvases[i].in_use && canvases[i].id == id) {
+
+            // 如果是 owner 调用 destroy
+            if (canvases[i].owner == client_pid) {
+                canvases[i].owner = -1;
+            } 
+            // 如果是 shared user 调用 destroy/disconnect
+            else {
+                // 这里需要你用 pid 或 username 找到 shared user
+                // 如果你 shared_users 存的是 username，就需要 client_pid -> username
+                remove_shared_user(&canvases[i], client_pid);
+            }
+
+            // 只有 owner 没了，并且 shared user 也没了，才真正销毁
+            if (canvases[i].owner == -1 && canvases[i].shared_user_count == 0) {
+                animate_destroy_canvas(canvases[i].canvas);
+                canvases[i].canvas = NULL;
+                canvases[i].in_use = 0;
+            }
+
+            pthread_mutex_unlock(&store_lock);
+            return 0;
+        }
+    }
+
+    pthread_mutex_unlock(&store_lock);
+    return -1;
+}
 /* sprite */
 
 int store_sprite(struct sprite *sprite, pid_t owner, uint64_t *out_id) {
