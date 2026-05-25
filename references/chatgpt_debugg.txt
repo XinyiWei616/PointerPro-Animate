@@ -1,0 +1,28 @@
+Company: OpenAI
+Model: GPT-5.5
+Date: 25/05/2026
+
+Public URL: https://chatgpt.com/
+
+Prompt History:
+
+Prompt:
+Why does my queue-based worker thread crash when dequeueing tasks?
+
+Response:
+Identified that queue rear index was initialized incorrectly and tasks[-1] was accessed during enqueue.
+
+Prompt:
+Why does my server sometimes close FIFO early after Login rejection?
+
+Response:
+Explained that time(NULL) has second-level precision and suggested millisecond timing.
+
+Prompt:
+Why do multiple RPCs arrive in a single read() call?
+
+Response:
+Explained that FIFOs are byte streams and requests must be split using newline delimiters.
+
+Use case:
+Used for debugging concurrency, FIFO behaviour, request parsing, and synchronization issues.

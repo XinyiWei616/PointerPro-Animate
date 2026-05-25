@@ -1,0 +1,19 @@
+Company: OpenAI
+Model: GPT-5.5
+Date: 25/05/2026
+
+Public URL: https://chatgpt.com/
+
+Prompt History:
+
+Prompt:
+How should I structure a thread pool for an epoll-based RPC server using pthreads?
+
+Response:
+Suggested a producer-consumer architecture:
+- main thread handles epoll and request parsing
+- worker threads dequeue tasks
+- response ordering maintained separately
+
+Use case:
+Used as high-level architectural guidance for concurrent request handling.

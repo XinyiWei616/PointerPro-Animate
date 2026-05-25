@@ -1,0 +1,29 @@
+AI Usage Summary
+================
+
+AI tools were used as a debugging and design assistant during development of the COMP2017 assignment.
+
+Main uses included:
+- Debugging epoll/FIFO behaviour
+- Understanding pthreads and thread pool architecture
+- Designing queue-based worker execution
+- Designing response ordering mechanisms
+- Debugging race conditions and concurrent request handling
+- Clarifying C syntax and compiler errors
+- Reviewing Makefile and linker issues
+- Testing RPC parsing logic
+
+The final implementation, architecture decisions, integration, and debugging were completed and modified manually by the student.
+
+AI-generated code was frequently rewritten, adapted, or corrected before integration into the final submission.
+
+Files most influenced by AI-assisted debugging:
+- animate_server.c
+- rpc_handlers.c
+- queue.c
+- thread_pool.c
+- obj_store.c
+- protocol.c
+- response_store.c
+
+AI was not used to generate the complete assignment automatically.
