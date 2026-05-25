@@ -145,6 +145,28 @@ int remove_canvas(uint64_t id, pid_t owner) {
 
     return -1;
 }
+int attach_shared_canvas_user(uint64_t id,
+                              const char *username,
+                              pid_t client_pid) {
+    pthread_mutex_lock(&store_lock);
+
+    for (int i = 0; i < MAX_CANVASES; i++) {
+        if (!canvases[i].in_use || canvases[i].id != id) {
+            continue;
+        }
+
+        for (int j = 0; j < canvases[i].shared_user_count; j++) {
+            if (strcmp(canvases[i].shared_users[j], username) == 0) {
+                canvases[i].shared_pids[j] = client_pid;
+                pthread_mutex_unlock(&store_lock);
+                return 0;
+            }
+        }
+    }
+
+    pthread_mutex_unlock(&store_lock);
+    return -1;
+}
 
 int release_canvas(uint64_t id, pid_t client_pid) {
     pthread_mutex_lock(&store_lock);
@@ -332,7 +354,6 @@ int remove_placement(uint64_t id, pid_t owner) {
 
 int share_canvas_with_user(uint64_t id,
                            pid_t owner,
-                           pid_t shared_pid,
                            const char *username) {
     if (username == NULL) {
         return -1;
@@ -350,9 +371,8 @@ int share_canvas_with_user(uint64_t id,
             return -1;
         }
 
-        // already shared with this client process
         for (int j = 0; j < canvases[i].shared_user_count; j++) {
-            if (canvases[i].shared_pids[j] == shared_pid) {
+            if (strcmp(canvases[i].shared_users[j], username) == 0) {
                 pthread_mutex_unlock(&store_lock);
                 return 0;
             }
@@ -372,7 +392,7 @@ int share_canvas_with_user(uint64_t id,
         canvases[i].shared_users[idx]
             [sizeof(canvases[i].shared_users[idx]) - 1] = '\0';
 
-        canvases[i].shared_pids[idx] = shared_pid;
+        canvases[i].shared_pids[idx] = -1;
         canvases[i].shared_user_count++;
 
         pthread_mutex_unlock(&store_lock);

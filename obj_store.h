@@ -17,6 +17,9 @@ int get_canvas_dimensions(uint64_t id,
                           pid_t owner,
                           size_t *width,
                           size_t *height);
+int attach_shared_canvas_user(uint64_t id,
+                              const char *username,
+                              pid_t client_pid);
 int release_canvas(uint64_t id, pid_t client_pid);
 /* sprite */
 int store_sprite(struct sprite *sprite, pid_t owner, uint64_t *out_id);
@@ -30,10 +33,7 @@ int store_placement(struct sprite_placement *placement,
 struct sprite_placement *get_placement(uint64_t id, pid_t owner);
 int remove_placement(uint64_t id, pid_t owner);
 
-int share_canvas_with_user(uint64_t id,
-                           pid_t owner,
-                           pid_t shared_pid,
-                           const char *username);
+int share_canvas_with_user(uint64_t id, pid_t owner, const char *username);
 
 int canvas_has_access(uint64_t id, pid_t pid, const char *username);
 
