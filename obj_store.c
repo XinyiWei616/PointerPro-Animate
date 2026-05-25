@@ -366,7 +366,7 @@ int share_canvas_with_user(uint64_t id,
             continue;
         }
 
-        if (canvases[i].owner != owner) {
+        if (!is_canvas_user(&canvases[i], owner)) {
             pthread_mutex_unlock(&store_lock);
             return -1;
         }
