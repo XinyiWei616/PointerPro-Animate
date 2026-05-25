@@ -366,23 +366,14 @@ int is_canvas_user(canvas_entry *entry, pid_t client_pid) {
 }
 
 int share_canvas_with_user(uint64_t id,
-                           pid_t owner,
+                           pid_t caller_pid,
                            const char *username) {
-    if (username == NULL) {
-        return -1;
-    }
+    if (username == NULL) return -1;
 
     pthread_mutex_lock(&store_lock);
 
     for (int i = 0; i < MAX_CANVASES; i++) {
-        if (!canvases[i].in_use || canvases[i].id != id) {
-            continue;
-        }
-
-        if (!is_canvas_user(&canvases[i], owner)) {
-            pthread_mutex_unlock(&store_lock);
-            return -1;
-        }
+        if (!canvases[i].in_use || canvases[i].id != id) continue;
 
         for (int j = 0; j < canvases[i].shared_user_count; j++) {
             if (strcmp(canvases[i].shared_users[j], username) == 0) {
@@ -401,7 +392,6 @@ int share_canvas_with_user(uint64_t id,
         strncpy(canvases[i].shared_users[idx],
                 username,
                 sizeof(canvases[i].shared_users[idx]) - 1);
-
         canvases[i].shared_users[idx]
             [sizeof(canvases[i].shared_users[idx]) - 1] = '\0';
 
