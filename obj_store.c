@@ -24,6 +24,7 @@ typedef struct {
     size_t width;
     size_t height;
     char shared_users[MAX_SHARED_USERS][100]; // Store usernames of shared users
+    pid_t shared_pids[MAX_SHARED_USERS];
     int shared_user_count;
     barrier_waiter barrier_waiters[MAX_SHARED_USERS + 1];
     int barrier_count;
@@ -151,19 +152,36 @@ int release_canvas(uint64_t id, pid_t client_pid) {
     for (int i = 0; i < MAX_CANVASES; i++) {
         if (canvases[i].in_use && canvases[i].id == id) {
 
-            // 如果是 owner 调用 destroy
             if (canvases[i].owner == client_pid) {
                 canvases[i].owner = -1;
-            } 
-            // 如果是 shared user 调用 destroy/disconnect
-            else {
-                // 这里需要你用 pid 或 username 找到 shared user
-                // 如果你 shared_users 存的是 username，就需要 client_pid -> username
-                remove_shared_user(&canvases[i], client_pid);
+            } else {
+                int found = -1;
+
+                for (int j = 0; j < canvases[i].shared_user_count; j++) {
+                    if (canvases[i].shared_pids[j] == client_pid) {
+                        found = j;
+                        break;
+                    }
+                }
+
+                if (found == -1) {
+                    pthread_mutex_unlock(&store_lock);
+                    return -1;
+                }
+
+                for (int j = found; j < canvases[i].shared_user_count - 1; j++) {
+                    strcpy(canvases[i].shared_users[j],
+                           canvases[i].shared_users[j + 1]);
+
+                    canvases[i].shared_pids[j] =
+                        canvases[i].shared_pids[j + 1];
+                }
+
+                canvases[i].shared_user_count--;
             }
 
-            // 只有 owner 没了，并且 shared user 也没了，才真正销毁
-            if (canvases[i].owner == -1 && canvases[i].shared_user_count == 0) {
+            if (canvases[i].owner == -1 &&
+                canvases[i].shared_user_count == 0) {
                 animate_destroy_canvas(canvases[i].canvas);
                 canvases[i].canvas = NULL;
                 canvases[i].in_use = 0;
@@ -177,6 +195,7 @@ int release_canvas(uint64_t id, pid_t client_pid) {
     pthread_mutex_unlock(&store_lock);
     return -1;
 }
+
 /* sprite */
 
 int store_sprite(struct sprite *sprite, pid_t owner, uint64_t *out_id) {
@@ -313,51 +332,53 @@ int remove_placement(uint64_t id, pid_t owner) {
 
 int share_canvas_with_user(uint64_t id,
                            pid_t owner,
+                           pid_t shared_pid,
                            const char *username) {
-
     if (username == NULL) {
         return -1;
     }
+
     pthread_mutex_lock(&store_lock);
 
     for (int i = 0; i < MAX_CANVASES; i++) {
-
         if (!canvases[i].in_use || canvases[i].id != id) {
             continue;
         }
 
-            /*
-             * already shared
-             */
-            for (int j = 0;
-                 j < canvases[i].shared_user_count;
-                 j++) {
-
-                if (strcmp(canvases[i].shared_users[j],
-                           username) == 0) {
-                    return 0;
-                }
-            }
-
-            if (canvases[i].shared_user_count >= MAX_SHARED_USERS) {
-                return -1;
-            }
-
-            strncpy(canvases[i]
-                        .shared_users[canvases[i].shared_user_count],
-                    username,
-                    sizeof(canvases[i].shared_users[0]) - 1);
-
-            canvases[i]
-                .shared_users[canvases[i].shared_user_count]
-                             [sizeof(canvases[i].shared_users[0]) - 1]
-                = '\0';
-
-            canvases[i].shared_user_count++;
+        if (canvases[i].owner != owner) {
             pthread_mutex_unlock(&store_lock);
-            return 0;
+            return -1;
         }
-    
+
+        // already shared with this client process
+        for (int j = 0; j < canvases[i].shared_user_count; j++) {
+            if (canvases[i].shared_pids[j] == shared_pid) {
+                pthread_mutex_unlock(&store_lock);
+                return 0;
+            }
+        }
+
+        if (canvases[i].shared_user_count >= MAX_SHARED_USERS) {
+            pthread_mutex_unlock(&store_lock);
+            return -1;
+        }
+
+        int idx = canvases[i].shared_user_count;
+
+        strncpy(canvases[i].shared_users[idx],
+                username,
+                sizeof(canvases[i].shared_users[idx]) - 1);
+
+        canvases[i].shared_users[idx]
+            [sizeof(canvases[i].shared_users[idx]) - 1] = '\0';
+
+        canvases[i].shared_pids[idx] = shared_pid;
+        canvases[i].shared_user_count++;
+
+        pthread_mutex_unlock(&store_lock);
+        return 0;
+    }
+
     pthread_mutex_unlock(&store_lock);
     return -1;
 }
