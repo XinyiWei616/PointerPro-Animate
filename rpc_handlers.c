@@ -54,9 +54,13 @@ static int check_user(const char *username) {
         int balance = check_user(username);
 
         if (balance > 0) {
+            strncpy(client->username, username, sizeof(client->username) - 1);
+            client->username[sizeof(client->username) - 1] = '\0';
+
             char response[64];
             snprintf(response, sizeof(response), "%d\n", balance);
             write(client->fd_s2c, response, strlen(response));
+
         } else if (balance == -1) {
             write(client->fd_s2c, "Reject BALANCE\n", strlen("Reject BALANCE\n"));
             client->disconnected = 1;
